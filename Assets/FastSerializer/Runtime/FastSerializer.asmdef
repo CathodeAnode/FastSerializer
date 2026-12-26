@@ -1,5 +1,5 @@
 {
-    "name": "CathodeAnode.FastSerializer",
+    "name": "FastSerializer",
     "allowUnsafeCode": true,
     "references": [],
     "includePlatforms": [],

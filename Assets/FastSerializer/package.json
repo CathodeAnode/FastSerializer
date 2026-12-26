@@ -6,7 +6,8 @@
 	"unityRelease": "31f1",
 	"description": "FastSerializer is a high-performance binary serializer for Unity, designed for speed, compact output, and ease of use. Built on Unity's low-level unsafe utilities, it provides minimal-overhead serialization with no third-party dependencies and integrates cleanly into Unity projects.",
 	"dependencies": {
-		"com.unity.test-framework": "1.6.0"
+		"com.unity.test-framework": "1.6.0",
+        "com.unity.collections": "2.7.1"
 	},
 	"author": {
 		"name": "CathodeAnode",

@@ -1,6 +1,6 @@
 # FastSerializer
 
-A high-performance binary serializer for Unity designed for speed, and ease of use.
+A fast binary serializer for Unity.
 
 ## Features
 
@@ -19,25 +19,21 @@ A high-performance binary serializer for Unity designed for speed, and ease of u
 
 1. Open **Window > Package Management > Package Manager**
 2. Click **+** and select **Add package from git URL...**
-3. Enter: `https://github.com/CathodeAnode/FastSerializer.git?path=Packages/com.cathodeanode.fastserializer`
+3. Enter `https://github.com/CathodeAnode/FastSerializer.git?path=Assets/FastSerializer`
 
 ### Manually
 
-Copy `Packages/com.cathodeanode.fastserializer` into your project's `Packages` folder.
+Copy `Assets/FastSerializer` to `Packages/com.cathodeanode.fastserializer` in your project.
 
 ## Quick Start
 
 ```csharp
-// Usage example will be added with the first public API release.
+// Usage example will be added when there's something to show
 ```
 
 ## Stability
 
 FastSerializer is currently in early development (`0.x`). APIs may change between minor versions until `1.0.0`.
-
-## Documentation
-
-See [Documentation/index.md](Documentation/index.md) for detailed documentation.
 
 ## Changelog
 

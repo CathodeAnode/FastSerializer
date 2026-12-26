@@ -1,0 +1,20 @@
+{
+    "name": "CathodeAnode.FastSerializer.UnityCollections",
+    "references": [
+        "CathodeAnode.FastSerializer",
+        "Unity.Collections"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": true,
+    "defineConstraints": [
+        "FASTSERIALIZER_UNITY_COLLECTIONS"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.collections",
+            "expression": "2.7.1",
+            "define": "FASTSERIALIZER_UNITY_COLLECTIONS"
+        }
+    ]
+}

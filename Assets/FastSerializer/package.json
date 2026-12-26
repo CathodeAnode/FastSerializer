@@ -1,0 +1,19 @@
+{
+	"name": "com.cathodeanode.fastserializer",
+	"displayName":"FastSerializer",
+	"version": "0.1.0",
+	"unity": "6000.3",
+	"unityRelease": "31f1",
+	"description": "FastSerializer is a high-performance binary serializer for Unity, designed for speed, compact output, and ease of use. Built on Unity's low-level unsafe utilities, it provides minimal-overhead serialization with no third-party dependencies and integrates cleanly into Unity projects.",
+	"dependencies": {
+		"com.unity.test-framework": "1.6.0"
+	},
+	"author": {
+		"name": "CathodeAnode",
+		"url": "https://github.com/CathodeAnode",
+		"email": "contact@cathodeanode.ca"
+	},
+    "documentationUrl": "https://github.com/CathodeAnode/FastSerializer#readme",
+    "changelogUrl": "https://github.com/CathodeAnode/FastSerializer/blob/main/CHANGELOG.md",
+    "licensesUrl": "https://github.com/CathodeAnode/FastSerializer/blob/main/LICENSE.md"
+}

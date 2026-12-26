@@ -1,0 +1,11 @@
+{
+    "name": "CathodeAnode.FastSerializer.Tests",
+    "references": [
+        "CathodeAnode.FastSerializer"
+    ],
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": []
+}

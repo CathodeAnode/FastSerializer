@@ -8,7 +8,6 @@ A high-performance binary serializer for Unity designed for speed, and ease of u
 - Reflectionless (IL2CPP-compatible)
 - Built-in support for Unity.Mathematics and Unity.Collections
 - Support for custom formatters
-- No third-party dependencies
 
 ## Requirements
 

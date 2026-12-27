@@ -7,6 +7,30 @@ namespace CathodeAnode.FastSerializer
 {
     internal static class ThrowHelper
     {
+        [GenerateTestsForBurstCompatibility]
+        [DoesNotReturn]
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void ThrowArgumentNull(string paramName) =>
+            throw new ArgumentNullException(paramName);
+
+        [GenerateTestsForBurstCompatibility]
+        [DoesNotReturn]
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void ThrowArgumentOutOfRange(string paramName) =>
+            throw new ArgumentOutOfRangeException(paramName);
+
+        [GenerateTestsForBurstCompatibility]
+        [DoesNotReturn]
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void ThrowArgument(string paramName) =>
+            throw new ArgumentException(paramName);
+
+        [GenerateTestsForBurstCompatibility]
+        [DoesNotReturn]
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void ThrowArgument(string message, string paramName) =>
+            throw new ArgumentException(message, paramName);
+
         [DoesNotReturn]
         [MethodImpl(MethodImplOptions.NoInlining)]
         public static void ThrowFormatterNotRegistered(Type type) =>
@@ -21,13 +45,13 @@ namespace CathodeAnode.FastSerializer
         [GenerateTestsForBurstCompatibility]
         [DoesNotReturn]
         [MethodImpl(MethodImplOptions.NoInlining)]
-        public static void ThrowInvalidLength() =>
-            throw new FastSerializerException("Serialized length is outside the destination's capacity.");
+        public static void ThrowInvalidLength(int length, int capacity) =>
+            throw new FastSerializerException($"Invalid serialized length {length}. The maximum is {capacity}.");
 
         [GenerateTestsForBurstCompatibility]
         [DoesNotReturn]
         [MethodImpl(MethodImplOptions.NoInlining)]
-        public static void ThrowInsufficientBuffer() =>
-            throw new FastSerializerException("The input buffer ended before the value was complete.");
+        public static void ThrowInsufficientBuffer(long required, int remaining) =>
+            throw new FastSerializerException($"Expected {required} bytes but only {remaining} remain.");
     }
 }

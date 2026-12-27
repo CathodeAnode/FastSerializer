@@ -25,7 +25,6 @@ namespace CathodeAnode.FastSerializer
         /// <summary>Returns a view of the written portion of the destination.</summary>
         public ReadOnlySpan<byte> WrittenSpan => _destination.Slice(0, WrittenCount);
 
-        /// <summary>Writes a value in native memory layout, including any padding.</summary>
         public unsafe void WriteUnmanaged<T>(in T value)
             where T : unmanaged
         {

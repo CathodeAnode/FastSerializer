@@ -3,7 +3,6 @@ using Unity.Collections;
 
 namespace CathodeAnode.FastSerializer
 {
-    /// <summary>Writes sequentially into a fixed-size, caller-owned buffer.</summary>
     [GenerateTestsForBurstCompatibility]
     public ref struct Writer
     {

@@ -1,7 +1,8 @@
 {
     "name": "CathodeAnode.FastSerializer.Tests",
     "references": [
-        "CathodeAnode.FastSerializer"
+        "CathodeAnode.FastSerializer",
+        "Unity.Collections"
     ],
     "optionalUnityReferences": [
         "TestAssemblies"

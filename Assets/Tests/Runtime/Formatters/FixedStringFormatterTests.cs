@@ -1,0 +1,59 @@
+using System;
+using CathodeAnode.FastSerializer.Formatters;
+using NUnit.Framework;
+using Unity.Collections;
+
+namespace CathodeAnode.FastSerializer.Tests.Formatters
+{
+    public class FixedStringFormatterTests
+    {
+        [TestCase("")]
+        [TestCase("Québec")]
+        [TestCase("12345678901234567890")]
+        public void RoundTripsUtf8(string text)
+        {
+            TestHelper.ConvertEqual<FixedStringFormatter<FixedString32Bytes>, FixedString32Bytes>(new FixedString32Bytes(text));
+        }
+
+        [TestCase(-1)]
+        [TestCase(30)]
+        public void InvalidLengthReportsLengthAndCapacity(int length)
+        {
+            byte[] source = new byte[sizeof(int) + Math.Max(0, length)];
+            BitConverter.GetBytes(length).CopyTo(source, 0);
+            FastSerializerException error = AssertRejected(source);
+            StringAssert.Contains(length.ToString(), error.Message);
+            StringAssert.Contains(FixedString32Bytes.UTF8MaxLengthInBytes.ToString(), error.Message);
+        }
+
+        [Test]
+        public void TruncatedHeaderReportsRequiredAndRemainingBytes()
+        {
+            FastSerializerException error = AssertRejected(new byte[3]);
+            StringAssert.Contains("4 bytes", error.Message);
+            StringAssert.Contains("3 remain", error.Message);
+        }
+
+        [Test]
+        public void TruncatedPayloadReportsRequiredAndRemainingBytes()
+        {
+            byte[] source = new byte[sizeof(int) + 2];
+            BitConverter.GetBytes(5).CopyTo(source, 0);
+            FastSerializerException error = AssertRejected(source);
+            StringAssert.Contains("5 bytes", error.Message);
+            StringAssert.Contains("2 remain", error.Message);
+        }
+
+        private static FastSerializerException AssertRejected(byte[] source)
+        {
+            FixedString32Bytes value = new("original");
+            FastSerializerException error = Assert.Throws<FastSerializerException>(() =>
+            {
+                Reader reader = new(source);
+                new FixedStringFormatter<FixedString32Bytes>().Deserialize(ref reader, ref value);
+            });
+            Assert.AreEqual("original", value.ToString());
+            return error;
+        }
+    }
+}

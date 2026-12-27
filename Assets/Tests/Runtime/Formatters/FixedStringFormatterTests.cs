@@ -10,6 +10,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         [TestCase("")]
         [TestCase("Québec")]
         [TestCase("12345678901234567890")]
+        [TestCase("123456789012345678901234567é")]
         public void RoundTripsUtf8(string text)
         {
             TestHelper.ConvertEqual<FixedStringFormatter<FixedString32Bytes>, FixedString32Bytes>(new FixedString32Bytes(text));
@@ -42,6 +43,25 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             FastSerializerException error = AssertRejected(source);
             StringAssert.Contains("5 bytes", error.Message);
             StringAssert.Contains("2 remain", error.Message);
+        }
+
+        [Test]
+        public void TruncatedPayloadDoesNotGrowDestination()
+        {
+            AssertRejected(BitConverter.GetBytes(FixedString32Bytes.UTF8MaxLengthInBytes));
+        }
+
+        [Test]
+        public void ShortOutputLeavesBufferUnchanged()
+        {
+            FixedString32Bytes value = new("é");
+            byte[] buffer = { 1, 2, 3, 4, 5 };
+            Assert.Throws<ArgumentException>(() =>
+            {
+                Writer writer = new(buffer);
+                new FixedStringFormatter<FixedString32Bytes>().Serialize(ref writer, value);
+            });
+            CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 4, 5 }, buffer);
         }
 
         private static FastSerializerException AssertRejected(byte[] source)

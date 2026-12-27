@@ -1,0 +1,90 @@
+using System;
+using System.Collections.Generic;
+using CathodeAnode.FastSerializer.Formatters;
+using NUnit.Framework;
+using Unity.Collections;
+
+namespace CathodeAnode.FastSerializer.Tests.Formatters
+{
+    public class ArrayFormatterTests
+    {
+        [Test]
+        public void RoundTripsArraysIntoDefaultDestinations()
+        {
+            TestHelper.ConvertEqual<ArrayFormatter<int>, int[]>(Array.Empty<int>());
+            TestHelper.ConvertEqual<ArrayFormatter<TestPoint>, TestPoint[]>(
+                new[] { new TestPoint { X = 1, Y = -2 }, new TestPoint { X = 7, Y = 42 } });
+        }
+
+        [Test]
+        public void ReadsNativeArraySpanIntoManagedArray()
+        {
+            using NativeArray<int> source = new(new[] { 4, -5 }, Allocator.Temp);
+            int[] destination = Array.Empty<int>();
+            ArrayFormatter<int> formatter = default;
+            Span<byte> buffer = stackalloc byte[3 * sizeof(int)];
+            Writer writer = new(buffer);
+            formatter.Serialize(ref writer, source.AsReadOnlySpan());
+
+            Reader reader = new(writer.WrittenSpan);
+            formatter.Deserialize(ref reader, ref destination);
+
+            CollectionAssert.AreEqual(new[] { 4, -5 }, destination);
+            Assert.AreEqual(0, reader.Remaining);
+        }
+
+        [Test]
+        public void RejectsNullArraysAndCollectionsBeforeWritingCount()
+        {
+            AssertRejectsNull(new ArrayFormatter<int>());
+            AssertRejectsNull(new ListFormatter<int>());
+            AssertRejectsNull(new CollectionFormatter<List<int>, int>());
+        }
+
+        private static void AssertRejectsNull<T>(IFormatter<T> formatter) where T : class
+        {
+            byte[] buffer = { 1, 2, 3, 4 };
+            ArgumentNullException error = Assert.Throws<ArgumentNullException>(() =>
+            {
+                Writer writer = new(buffer);
+                formatter.Serialize(ref writer, null!);
+            });
+            Assert.AreEqual("value", error.ParamName);
+            CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 4 }, buffer);
+        }
+
+        [TestCase(0)]
+        [TestCase(3)]
+        [TestCase(8)]
+        public void ReadsListIntoArrayAndLeavesNextValueUnread(int destinationLength)
+        {
+            List<short> source = new() { 1, -2, 1 };
+            Span<byte> buffer = stackalloc byte[sizeof(int) + 3 * sizeof(short) + 1];
+            Writer writer = new(buffer);
+            new ListFormatter<short>().Serialize(ref writer, source);
+            writer.WriteUnmanaged((byte)42);
+
+            short[] original = new short[destinationLength];
+            short[] destination = original;
+            Reader reader = new(writer.WrittenSpan);
+            new ArrayFormatter<short>().Deserialize(ref reader, ref destination);
+
+            CollectionAssert.AreEqual(source, destination);
+            Assert.AreEqual(destinationLength == source.Count, ReferenceEquals(original, destination));
+            Assert.AreEqual(42, reader.ReadUnmanaged<byte>());
+            Assert.AreEqual(0, reader.Remaining);
+        }
+
+        [Test]
+        public void RejectsShortOutputBeforeWritingCount()
+        {
+            byte[] buffer = new byte[7];
+            Assert.Throws<ArgumentException>(() =>
+            {
+                Writer writer = new(buffer);
+                new ArrayFormatter<int>().Serialize(ref writer, new[] { 42 });
+            });
+            CollectionAssert.AreEqual(new byte[7], buffer);
+        }
+    }
+}

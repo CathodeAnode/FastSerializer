@@ -2,6 +2,7 @@
     "name": "CathodeAnode.FastSerializer.Tests",
     "references": [
         "CathodeAnode.FastSerializer",
+        "Unity.Burst",
         "Unity.Collections"
     ],
     "optionalUnityReferences": [

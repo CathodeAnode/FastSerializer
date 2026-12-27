@@ -1,10 +1,68 @@
 using System;
+using System.Runtime.InteropServices;
 using NUnit.Framework;
 
 namespace CathodeAnode.FastSerializer.Tests
 {
     public class ReaderTests
     {
+        [Test]
+        public void UnmanagedSpanFillsOnlyTheDestinationSlice()
+        {
+            Span<byte> buffer = stackalloc byte[2 + 2 * sizeof(int)];
+            Writer writer = new(buffer);
+            writer.WriteUnmanaged((byte)1);
+            writer.WriteUnmanaged(42);
+            writer.WriteUnmanaged(-7);
+            writer.WriteUnmanaged((byte)9);
+
+            Span<int> values = stackalloc int[] { 10, 11, 12, 13 };
+            Reader reader = new(writer.WrittenSpan);
+            reader.ReadBytes(1);
+            reader.ReadUnmanagedSpan(Span<int>.Empty);
+            reader.ReadUnmanagedSpan(values.Slice(1, 2));
+
+            CollectionAssert.AreEqual(new[] { 10, 42, -7, 13 }, values.ToArray());
+            Assert.AreEqual(1 + 2 * sizeof(int), reader.Consumed);
+            Assert.AreEqual(9, reader.ReadUnmanaged<byte>());
+        }
+
+        [Test]
+        public void UnmanagedSpanRejectsByteCountThatWouldWrapToEight()
+        {
+            // Only the length is under test. Even a wrapped copy would touch just the first long.
+            long value = 42;
+            Span<long> destination = MemoryMarshal.CreateSpan(ref value, 536_870_913);
+            Reader reader = new(new byte[sizeof(long)]);
+            try
+            {
+                reader.ReadUnmanagedSpan(destination);
+                Assert.Fail("The byte count must not wrap to eight.");
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                Assert.AreEqual(0, reader.Consumed);
+                Assert.AreEqual(42, value);
+            }
+        }
+
+        [Test]
+        public void UnmanagedSpanRejectsShortInputWithoutReading()
+        {
+            Reader reader = new(new byte[sizeof(int)]);
+            int[] destination = { 1, 2 };
+            try
+            {
+                reader.ReadUnmanagedSpan(destination.AsSpan());
+                Assert.Fail("Expected the reader to reject a partial span.");
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                Assert.AreEqual(0, reader.Consumed);
+                CollectionAssert.AreEqual(new[] { 1, 2 }, destination);
+            }
+        }
+
         [Test]
         public void ReadBytesAndUnmanagedAdvancesPosition()
         {

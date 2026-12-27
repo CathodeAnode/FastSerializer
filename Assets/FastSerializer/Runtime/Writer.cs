@@ -29,8 +29,29 @@ namespace CathodeAnode.FastSerializer
         {
             fixed (T* pointer = &value)
             {
-                WriteBytes(new ReadOnlySpan<byte>(pointer, sizeof(T)));
+                WriteBytes(pointer, sizeof(T));
             }
+        }
+
+        /// <summary>Writes the elements in native layout, including padding, without a length prefix.</summary>
+        /// <exception cref="ArgumentException">The elements do not fit in the remaining space.</exception>
+        public unsafe void WriteUnmanagedSpan<T>(ReadOnlySpan<T> values)
+            where T : unmanaged
+        {
+            fixed (T* source = values)
+            {
+                WriteBytes(source, (long)values.Length * sizeof(T));
+            }
+        }
+
+        private unsafe void WriteBytes(void* source, long count)
+        {
+            if (count < 0 || count > int.MaxValue)
+            {
+                throw new ArgumentOutOfRangeException(nameof(count));
+            }
+
+            WriteBytes(new ReadOnlySpan<byte>(source, (int)count));
         }
 
         /// <summary>Copies bytes into the destination and advances the writer.</summary>

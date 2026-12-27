@@ -1,5 +1,4 @@
 using System;
-using System.Runtime.InteropServices;
 using Unity.Collections;
 
 namespace CathodeAnode.FastSerializer
@@ -25,7 +24,34 @@ namespace CathodeAnode.FastSerializer
         public unsafe T ReadUnmanaged<T>()
             where T : unmanaged
         {
-            return MemoryMarshal.Read<T>(ReadBytes(sizeof(T)));
+            // Copy into an aligned local even when the serialized value starts at an odd offset.
+            T value;
+            ReadBytes(sizeof(T)).CopyTo(new Span<byte>(&value, sizeof(T)));
+            return value;
+        }
+
+        /// <summary>Fills the entire destination in native layout without reading a length prefix.</summary>
+        /// <exception cref="ArgumentOutOfRangeException">Too few bytes remain to fill the destination.</exception>
+        public unsafe void ReadUnmanagedSpan<T>(Span<T> destination)
+            where T : unmanaged
+        {
+            ReadOnlySpan<byte> bytes = ReadBytes((long)destination.Length * sizeof(T));
+            fixed (T* target = destination)
+            {
+                bytes.CopyTo(new Span<byte>(target, bytes.Length));
+            }
+        }
+
+        /// <exception cref="ArgumentOutOfRangeException">The count exceeds the remaining bytes.</exception>
+        public ReadOnlySpan<byte> ReadBytes(long count)
+        {
+            // Burst can omit checked arithmetic. Narrow only after verifying the span length fits.
+            if (count < 0 || count > int.MaxValue)
+            {
+                ThrowHelper.ThrowArgumentOutOfRange(nameof(count));
+            }
+
+            return ReadBytes((int)count);
         }
 
         /// <exception cref="ArgumentOutOfRangeException">The count is negative or exceeds the remaining bytes.</exception>

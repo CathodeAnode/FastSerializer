@@ -32,7 +32,7 @@ namespace CathodeAnode.FastSerializer.Formatters
 
             int count = value.Count;
             CollectionHelper<TElement>.WriteCount(ref writer, count);
-#if NET10_0_OR_GREATER
+#if NET10_0_OR_GREATER // For Unity 7
             writer.WriteUnmanagedSpan<TElement>(CollectionsMarshal.AsSpan(value));
 #else
             if (count == 0)
@@ -65,7 +65,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         {
             int count = CollectionHelper<TElement>.ReadCount(ref reader);
             value ??= new List<TElement>(count);
-#if NET10_0_OR_GREATER
+#if NET10_0_OR_GREATER // For Unity 7
             CollectionsMarshal.SetCount(value, count);
             reader.ReadUnmanagedSpan(CollectionsMarshal.AsSpan(value));
 #else

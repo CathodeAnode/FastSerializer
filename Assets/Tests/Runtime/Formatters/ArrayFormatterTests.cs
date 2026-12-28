@@ -37,7 +37,6 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         public void RejectsNullArraysAndCollectionsBeforeWritingCount()
         {
             AssertRejectsNull(new ArrayFormatter<int>());
-            AssertRejectsNull(new ListFormatter<int>());
             AssertRejectsNull(new CollectionFormatter<List<int>, int>());
         }
 

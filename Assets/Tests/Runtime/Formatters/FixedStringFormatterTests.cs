@@ -8,7 +8,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
     public class FixedStringFormatterTests
     {
         [TestCase("")]
-        [TestCase("Québec")]
+        [TestCase("Québec 🚀")]
         [TestCase("12345678901234567890")]
         [TestCase("123456789012345678901234567é")]
         public void RoundTripsUtf8(string text)

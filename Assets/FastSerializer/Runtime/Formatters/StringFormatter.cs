@@ -1,7 +1,9 @@
 using System;
+using Unity.Collections;
 
 namespace CathodeAnode.FastSerializer.Formatters
 {
+    [GenerateTestsForBurstCompatibility]
     public readonly struct StringFormatter : IFormatter<string>
     {
         public void Serialize(ref Writer writer, in string value)

@@ -57,5 +57,37 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             });
             CollectionAssert.AreEqual(new[] { 7 }, destination);
         }
+
+        [Test]
+        public void NullRoundTripsAsNegativeOne()
+        {
+            byte[] buffer = new byte[sizeof(int)];
+            Writer writer = new(buffer);
+            ListFormatter<int> formatter = default;
+            List<int> source = null;
+            formatter.Serialize(ref writer, source);
+
+            Assert.AreEqual(sizeof(int), writer.WrittenCount);
+            Assert.AreEqual(-1, BitConverter.ToInt32(buffer));
+
+            List<int> destination = new() { 7 };
+            Reader reader = new(buffer);
+            formatter.Deserialize(ref reader, ref destination);
+
+            Assert.IsNull(destination);
+            Assert.AreEqual(0, reader.Remaining);
+        }
+
+        [Test]
+        public void NegativeCountBelowMinusOneThrowsWithoutModifyingDestination()
+        {
+            List<int> destination = new() { 7 };
+            Assert.Throws<FastSerializerException>(() =>
+            {
+                Reader reader = new(BitConverter.GetBytes(-2));
+                new ListFormatter<int>().Deserialize(ref reader, ref destination);
+            });
+            CollectionAssert.AreEqual(new[] { 7 }, destination);
+        }
     }
 }

@@ -21,13 +21,13 @@ namespace CathodeAnode.FastSerializer.Formatters
         }
 #endif
 
-        /// <exception cref="ArgumentNullException"><paramref name="value"/> is <see langword="null"/>.</exception>
         /// <exception cref="ArgumentException">The element count and list data do not fit in the remaining buffer.</exception>
         public void Serialize(ref Writer writer, in List<TElement> value)
         {
             if (value is null)
             {
-                ThrowHelper.ThrowArgumentNull(nameof(value));
+                writer.WriteUnmanaged(-1);
+                return;
             }
 
             int count = value.Count;
@@ -59,11 +59,33 @@ namespace CathodeAnode.FastSerializer.Formatters
 #endif
         }
 
-        /// <summary>Reuses the existing list and its capacity, or creates a list sized to the serialized count.</summary>
-        /// <exception cref="FastSerializerException">The element count is negative or the input is incomplete.</exception>
-        public void Deserialize(ref Reader reader, ref List<TElement> value)
+        /// <summary>Reuses the existing list and its capacity, or creates a list sized to the serialized count. A serialized count of -1 sets <paramref name="value"/> to <see langword="null"/>.</summary>
+        /// <exception cref="FastSerializerException">The element count is less than -1 or the input is incomplete.</exception>
+        public unsafe void Deserialize(ref Reader reader, ref List<TElement> value)
         {
-            int count = CollectionHelper<TElement>.ReadCount(ref reader);
+            if (reader.Remaining < sizeof(int))
+            {
+                ThrowHelper.ThrowInsufficientBuffer(sizeof(int), reader.Remaining);
+            }
+
+            int count = reader.ReadUnmanaged<int>();
+            if (count == -1)
+            {
+                value = null;
+                return;
+            }
+
+            if (count < 0)
+            {
+                ThrowHelper.ThrowInvalidLength(count, int.MaxValue);
+            }
+
+            long bytes = (long)count * sizeof(TElement);
+            if (bytes > reader.Remaining)
+            {
+                ThrowHelper.ThrowInsufficientBuffer(bytes, reader.Remaining);
+            }
+
             value ??= new List<TElement>(count);
 #if NET10_0_OR_GREATER // For Unity 7
             CollectionsMarshal.SetCount(value, count);

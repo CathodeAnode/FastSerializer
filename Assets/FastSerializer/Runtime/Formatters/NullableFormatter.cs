@@ -1,7 +1,9 @@
 using System;
+using Unity.Collections;
 
 namespace CathodeAnode.FastSerializer.Formatters
 {
+    [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(int) })]
     public readonly struct NullableFormatter<T> : IFormatter<Nullable<T>>
         where T : unmanaged
     {

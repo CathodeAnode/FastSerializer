@@ -2,7 +2,7 @@ using Unity.Collections;
 
 namespace CathodeAnode.FastSerializer.Formatters
 {
-    [GenerateTestsForBurstCompatibility]
+    [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(int) })]
     public readonly struct UnmanagedFormatter<T> : IFormatter<T>
         where T : unmanaged
     {

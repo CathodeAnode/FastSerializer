@@ -24,6 +24,7 @@ namespace CathodeAnode.FastSerializer
         /// <summary>Returns a view of the written portion of the destination.</summary>
         public ReadOnlySpan<byte> WrittenSpan => _destination.Slice(0, WrittenCount);
 
+        [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(int) })]
         public unsafe void WriteUnmanaged<T>(in T value)
             where T : unmanaged
         {
@@ -35,6 +36,7 @@ namespace CathodeAnode.FastSerializer
 
         /// <summary>Writes the elements in native layout, including padding, without a length prefix.</summary>
         /// <exception cref="ArgumentException">The elements do not fit in the remaining space.</exception>
+        [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(int) })]
         public unsafe void WriteUnmanagedSpan<T>(ReadOnlySpan<T> values)
             where T : unmanaged
         {

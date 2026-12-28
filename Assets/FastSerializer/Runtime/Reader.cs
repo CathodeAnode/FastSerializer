@@ -21,6 +21,7 @@ namespace CathodeAnode.FastSerializer
         /// <summary>Number of unread bytes.</summary>
         public readonly int Remaining => _source.Length - Consumed;
 
+        [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(int) })]
         public unsafe T ReadUnmanaged<T>()
             where T : unmanaged
         {
@@ -32,6 +33,7 @@ namespace CathodeAnode.FastSerializer
 
         /// <summary>Fills the entire destination in native layout without reading a length prefix.</summary>
         /// <exception cref="ArgumentOutOfRangeException">Too few bytes remain to fill the destination.</exception>
+        [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(int) })]
         public unsafe void ReadUnmanagedSpan<T>(Span<T> destination)
             where T : unmanaged
         {

@@ -28,11 +28,15 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         }
 
         [Test]
-        public void TruncatedHeaderReportsRequiredAndRemainingBytes()
+        public void TruncatedLengthLeavesDestinationUnchanged()
         {
-            FastSerializerException error = AssertRejected(new byte[3]);
-            StringAssert.Contains("4 bytes", error.Message);
-            StringAssert.Contains("3 remain", error.Message);
+            FixedString32Bytes value = new("original");
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+            {
+                Reader reader = new(new byte[sizeof(int) - 1]);
+                new FixedStringFormatter<FixedString32Bytes>().Deserialize(ref reader, ref value);
+            });
+            Assert.AreEqual("original", value.ToString());
         }
 
         [Test]

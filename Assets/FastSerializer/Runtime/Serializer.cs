@@ -3,7 +3,7 @@ using Unity.Collections;
 
 namespace CathodeAnode.FastSerializer
 {
-    /// <summary>Serializes unmanaged values using their native layout and byte order.</summary>
+    /// <summary>Provides native-layout overloads for unmanaged values and formatter-based overloads for managed callers.</summary>
     [GenerateTestsForBurstCompatibility]
     public static class Serializer
     {
@@ -44,6 +44,20 @@ namespace CathodeAnode.FastSerializer
             Reader reader = new(source);
             value = reader.ReadUnmanaged<T>();
             return reader.Consumed;
+        }
+
+        /// <summary>Uses the managed formatter registry. In a Burst job, call the generated type or concrete formatter directly.</summary>
+        [ExcludeFromBurstCompatTesting("Managed formatter lookup")]
+        public static void Serialize<T>(ref Writer writer, in T value)
+        {
+            FormatterProvider.Get<T>().Serialize(ref writer, in value);
+        }
+
+        /// <summary>Reads through the managed formatter registry, reusing the destination when possible.</summary>
+        [ExcludeFromBurstCompatTesting("Managed formatter lookup")]
+        public static void Deserialize<T>(ref Reader reader, ref T? value)
+        {
+            FormatterProvider.Get<T?>().Deserialize(ref reader, ref value);
         }
     }
 }

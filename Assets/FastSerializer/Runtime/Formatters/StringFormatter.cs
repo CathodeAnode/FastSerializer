@@ -2,9 +2,9 @@ using System;
 
 namespace CathodeAnode.FastSerializer.Formatters
 {
-    public readonly struct StringFormatter : IFormatter<string>
+    public readonly struct StringFormatter : IFormatter<string?>
     {
-        public void Serialize(ref Writer writer, in string value)
+        public void Serialize(ref Writer writer, in string? value)
         {
             if (value is null)
             {
@@ -12,11 +12,10 @@ namespace CathodeAnode.FastSerializer.Formatters
                 return;
             }
 
-            writer.WriteUnmanaged(value.Length);
-            writer.WriteUnmanagedSpan(value.AsSpan());
+            writer.WriteLengthPrefixedSpan(value.AsSpan());
         }
 
-        public unsafe void Deserialize(ref Reader reader, ref string value)
+        public unsafe void Deserialize(ref Reader reader, ref string? value)
         {
             int length = reader.ReadUnmanaged<int>();
 

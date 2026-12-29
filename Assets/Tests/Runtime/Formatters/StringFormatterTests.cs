@@ -96,14 +96,15 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         }
 
         [Test]
-        public void ShortOutputThrows()
+        public void ShortOutputLeavesBufferUnchanged()
         {
-            byte[] buffer = new byte[7];
+            byte[] buffer = { 1, 2, 3, 4, 5, 6, 7 };
             Assert.Throws<ArgumentException>(() =>
             {
                 Writer writer = new(buffer);
                 new StringFormatter().Serialize(ref writer, "abc");
             });
+            CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 4, 5, 6, 7 }, buffer);
         }
 
         private static void AssertRejected(byte[] source)

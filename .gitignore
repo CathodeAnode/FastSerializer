@@ -112,3 +112,8 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Roslyn source generator
+!/[Aa]ssets/FastSerializer/SourceGenerator~/CathodeAnode.FastSerializer.Generator.csproj
+/[Aa]ssets/FastSerializer/SourceGenerator~/bin/
+/[Aa]ssets/FastSerializer/SourceGenerator~/obj/

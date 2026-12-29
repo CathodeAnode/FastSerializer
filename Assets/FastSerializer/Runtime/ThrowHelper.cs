@@ -18,11 +18,6 @@ namespace CathodeAnode.FastSerializer
 
         [DoesNotReturn]
         [MethodImpl(MethodImplOptions.NoInlining)]
-        public static void ThrowArgument(string paramName) =>
-            throw new ArgumentException(paramName);
-
-        [DoesNotReturn]
-        [MethodImpl(MethodImplOptions.NoInlining)]
         public static void ThrowArgument(string message, string paramName) =>
             throw new ArgumentException(message, paramName);
 
@@ -35,6 +30,11 @@ namespace CathodeAnode.FastSerializer
         [MethodImpl(MethodImplOptions.NoInlining)]
         public static void ThrowMessage(string message) =>
             throw new FastSerializerException(message);
+
+        [DoesNotReturn]
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void ThrowNegativeLength(int length) =>
+            throw new FastSerializerException($"Invalid serialized length {length}. The length cannot be negative.");
 
         [DoesNotReturn]
         [MethodImpl(MethodImplOptions.NoInlining)]

@@ -7,6 +7,25 @@ namespace CathodeAnode.FastSerializer.Tests
     public class WriterTests
     {
         [Test]
+        public void LengthPrefixedSpanRejectsOverflowBeforeWritingThePrefix()
+        {
+            long first = 42;
+            ReadOnlySpan<long> source = MemoryMarshal.CreateReadOnlySpan(ref first, 536_870_913);
+            byte[] buffer = new byte[sizeof(int) + sizeof(long)];
+            Writer writer = new(buffer);
+            try
+            {
+                writer.WriteLengthPrefixedSpan(source);
+                Assert.Fail("The byte count must not wrap to eight.");
+            }
+            catch (ArgumentException)
+            {
+                Assert.AreEqual(0, writer.WrittenCount);
+                CollectionAssert.AreEqual(new byte[buffer.Length], buffer);
+            }
+        }
+
+        [Test]
         public void UnmanagedSpanWritesOnlyElementsAtCurrentOffset()
         {
             ReadOnlySpan<int> values = stackalloc int[] { 42, -7 };

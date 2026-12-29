@@ -12,16 +12,21 @@ namespace CathodeAnode.FastSerializer.Formatters
         {
             fixed (T* ptr = &value)
             {
-                int length = ptr->Length;
-                CollectionHelper<byte>.WriteCount(ref writer, length);
-                writer.WriteBytes(new ReadOnlySpan<byte>(ptr->GetUnsafePtr(), length));
+                writer.WriteLengthPrefixedSpan(new ReadOnlySpan<byte>(ptr->GetUnsafePtr(), ptr->Length));
             }
         }
 
-        /// <exception cref="FastSerializerException">The length is invalid or the input is incomplete. The destination is unchanged.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">The length prefix is incomplete.</exception>
+        /// <exception cref="FastSerializerException">The length is invalid or the payload is incomplete. The destination is unchanged.</exception>
         public unsafe void Deserialize(ref Reader reader, ref T value)
         {
-            int length = CollectionHelper<byte>.ReadCount(ref reader, value.Capacity);
+            int length = reader.ReadUnmanaged<int>();
+            if (length < 0 || length > value.Capacity)
+            {
+                ThrowHelper.ThrowInvalidLength(length, value.Capacity);
+            }
+
+            Reader payload = reader.ReadUnmanagedBlock<byte>(length);
             if (!value.TryResize(length, NativeArrayOptions.UninitializedMemory))
             {
                 ThrowHelper.ThrowInvalidLength(length, value.Capacity);
@@ -29,7 +34,7 @@ namespace CathodeAnode.FastSerializer.Formatters
 
             fixed (T* ptr = &value)
             {
-                reader.ReadBytes(length).CopyTo(new Span<byte>(ptr->GetUnsafePtr(), length));
+                payload.ReadUnmanagedSpan(new Span<byte>(ptr->GetUnsafePtr(), length));
             }
         }
     }

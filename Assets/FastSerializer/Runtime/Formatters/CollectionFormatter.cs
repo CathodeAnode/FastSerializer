@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 
 namespace CathodeAnode.FastSerializer.Formatters
 {
@@ -16,22 +17,35 @@ namespace CathodeAnode.FastSerializer.Formatters
                 ThrowHelper.ThrowArgumentNull(nameof(value));
             }
 
-            CollectionHelper<TElement>.WriteCount(ref writer, value.Count);
+            // A custom collection may enumerate a different number of items than Count.
+            // Publish the reserved bytes only when the collection fills the block.
+            Writer output = writer;
+            Writer payload = output.ReserveArray<TElement>(value.Count);
             foreach (TElement element in value)
             {
-                writer.WriteUnmanaged(element);
+                payload.WriteUnmanaged(element);
             }
+
+            if (payload.Remaining != 0)
+            {
+                ThrowHelper.ThrowMessage("The collection yielded fewer elements than its count.");
+            }
+
+            writer = output;
         }
 
         /// <summary>Clears and refills the existing collection, or creates one if <paramref name="value"/> is <see langword="null"/>.</summary>
         /// <remarks>
         /// A count of zero still clears the collection. Other references to the same collection see the changes.
         /// </remarks>
-        /// <exception cref="FastSerializerException">The element count is negative or the input is incomplete.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">The element count is incomplete.</exception>
+        /// <exception cref="FastSerializerException">The element count is negative or the payload is incomplete.</exception>
         /// <exception cref="NotSupportedException">The collection does not support clearing or adding elements.</exception>
-        public void Deserialize(ref Reader reader, ref TCollection value)
+        public void Deserialize(ref Reader reader, [AllowNull] ref TCollection value)
         {
-            int count = CollectionHelper<TElement>.ReadCount(ref reader);
+            int count = reader.ReadUnmanaged<int>();
+            Reader payload = reader.ReadUnmanagedBlock<TElement>(count);
+
             if (value is null)
             {
                 value = new TCollection();
@@ -43,7 +57,7 @@ namespace CathodeAnode.FastSerializer.Formatters
 
             for (int i = 0; i < count; i++)
             {
-                value.Add(reader.ReadUnmanaged<TElement>());
+                value.Add(payload.ReadUnmanaged<TElement>());
             }
         }
     }

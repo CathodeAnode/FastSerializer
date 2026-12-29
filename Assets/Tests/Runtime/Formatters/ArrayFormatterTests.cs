@@ -74,16 +74,61 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             Assert.AreEqual(0, reader.Remaining);
         }
 
-        [Test]
-        public void RejectsShortOutputBeforeWritingCount()
+        [TestCase(-1)]
+        [TestCase(1)]
+        [TestCase(536_870_912)] // Multiplying by sizeof(long) would wrap to zero in 32 bits.
+        public void RejectsInvalidPayloadBeforeReplacingDestination(int count)
         {
-            byte[] buffer = new byte[7];
-            Assert.Throws<ArgumentException>(() =>
+            long[] original = { 42, 7 };
+            long[] destination = original;
+            Assert.Throws<FastSerializerException>(() =>
             {
-                Writer writer = new(buffer);
-                new ArrayFormatter<int>().Serialize(ref writer, new[] { 42 });
+                Reader reader = new(BitConverter.GetBytes(count));
+                new ArrayFormatter<long>().Deserialize(ref reader, ref destination);
             });
-            CollectionAssert.AreEqual(new byte[7], buffer);
+            Assert.AreSame(original, destination);
+            CollectionAssert.AreEqual(new long[] { 42, 7 }, destination);
+        }
+
+        [Test]
+        public void RejectsIncompleteCountBeforeAdvancing()
+        {
+            Reader reader = new(new byte[sizeof(int) - 1]);
+            int[] destination = null;
+            try
+            {
+                new ArrayFormatter<int>().Deserialize(ref reader, ref destination);
+                Assert.Fail("Expected an incomplete count to be rejected.");
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                Assert.AreEqual(0, reader.Consumed);
+                Assert.IsNull(destination);
+            }
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        public void RejectsShortOutputBeforeWritingCount(int count)
+        {
+            byte[] buffer = new byte[sizeof(int) * (count + 1)];
+            buffer.AsSpan().Fill(0xFF);
+            byte[] expected = (byte[])buffer.Clone();
+            expected[0] = 42;
+            int[] source = new int[count];
+            Writer writer = new(buffer);
+            writer.WriteUnmanaged((byte)42);
+            try
+            {
+                new ArrayFormatter<int>().Serialize(ref writer, source);
+                Assert.Fail("A partial array must not be written.");
+            }
+            catch (ArgumentException)
+            {
+                Assert.AreEqual(1, writer.WrittenCount);
+            }
+
+            CollectionAssert.AreEqual(expected, buffer);
         }
     }
 }

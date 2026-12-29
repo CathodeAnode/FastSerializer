@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-#if NET10_0_OR_GREATER
+#if NET8_0_OR_GREATER
 using System.Runtime.InteropServices;
 #else
 using System.Buffers;
@@ -8,21 +8,11 @@ using System.Buffers;
 
 namespace CathodeAnode.FastSerializer.Formatters
 {
-    public readonly struct ListFormatter<TElement> : IFormatter<List<TElement>>
+    public readonly struct ListFormatter<TElement> : IFormatter<List<TElement>?>
         where TElement : unmanaged
     {
-#if !NET10_0_OR_GREATER
-        // Bound temporary storage on targets without a public span view of List<T>.
-        private static unsafe TElement[] RentBuffer(int count)
-        {
-            const int BlockBytes = 16 * 1024;
-            int elements = Math.Max(1, BlockBytes / sizeof(TElement));
-            return ArrayPool<TElement>.Shared.Rent(Math.Min(count, elements));
-        }
-#endif
-
         /// <exception cref="ArgumentException">The element count and list data do not fit in the remaining buffer.</exception>
-        public void Serialize(ref Writer writer, in List<TElement> value)
+        public void Serialize(ref Writer writer, in List<TElement>? value)
         {
             if (value is null)
             {
@@ -30,44 +20,23 @@ namespace CathodeAnode.FastSerializer.Formatters
                 return;
             }
 
-            int count = value.Count;
-            CollectionHelper<TElement>.WriteCount(ref writer, count);
-#if NET10_0_OR_GREATER // For Unity 7
-            writer.WriteUnmanagedSpan<TElement>(CollectionsMarshal.AsSpan(value));
+#if NET8_0_OR_GREATER
+            writer.WriteLengthPrefixedSpan<TElement>(CollectionsMarshal.AsSpan(value));
 #else
-            if (count == 0)
+            int count = value.Count;
+            Writer payload = writer.ReserveArray<TElement>(count);
+            if (count > 0)
             {
-                return;
-            }
-
-            TElement[] buffer = RentBuffer(count);
-            try
-            {
-                int offset = 0;
-                while (offset < count)
-                {
-                    int length = Math.Min(count - offset, buffer.Length);
-                    value.CopyTo(offset, buffer, 0, length);
-                    writer.WriteUnmanagedSpan<TElement>(buffer.AsSpan(0, length));
-                    offset += length;
-                }
-            }
-            finally
-            {
-                ArrayPool<TElement>.Shared.Return(buffer);
+                WriteBlocks(ref payload, value, count);
             }
 #endif
         }
 
-        /// <summary>Reuses the existing list and its capacity, or creates a list sized to the serialized count. A serialized count of -1 sets <paramref name="value"/> to <see langword="null"/>.</summary>
-        /// <exception cref="FastSerializerException">The element count is less than -1 or the input is incomplete.</exception>
-        public unsafe void Deserialize(ref Reader reader, ref List<TElement> value)
+        /// <summary>Reuses the list and its capacity when possible. A count of -1 restores null.</summary>
+        /// <exception cref="ArgumentOutOfRangeException">The element count is incomplete.</exception>
+        /// <exception cref="FastSerializerException">The count is below -1 or the payload is incomplete.</exception>
+        public void Deserialize(ref Reader reader, ref List<TElement>? value)
         {
-            if (reader.Remaining < sizeof(int))
-            {
-                ThrowHelper.ThrowInsufficientBuffer(sizeof(int), reader.Remaining);
-            }
-
             int count = reader.ReadUnmanaged<int>();
             if (count == -1)
             {
@@ -75,58 +44,79 @@ namespace CathodeAnode.FastSerializer.Formatters
                 return;
             }
 
-            if (count < 0)
-            {
-                ThrowHelper.ThrowInvalidLength(count, int.MaxValue);
-            }
-
-            long bytes = (long)count * sizeof(TElement);
-            if (bytes > reader.Remaining)
-            {
-                ThrowHelper.ThrowInsufficientBuffer(bytes, reader.Remaining);
-            }
-
+            Reader payload = reader.ReadUnmanagedBlock<TElement>(count);
             value ??= new List<TElement>(count);
-#if NET10_0_OR_GREATER // For Unity 7
+#if NET8_0_OR_GREATER
             CollectionsMarshal.SetCount(value, count);
-            reader.ReadUnmanagedSpan(CollectionsMarshal.AsSpan(value));
+            payload.ReadUnmanagedSpan(CollectionsMarshal.AsSpan(value));
 #else
             value.Clear();
+            if (count > 0)
+            {
+                ReadBlocks(ref payload, value, count);
+            }
+#endif
+        }
+
+#if !NET8_0_OR_GREATER
+        // Unity's .NET Standard profile has no public span view of List<T>.
+        // Use bounded bulk copies instead of renting storage for the entire list.
+        private static unsafe TElement[] RentBlock(int count)
+        {
+            const int BlockBytes = 16 * 1024;
+            int blockLength = Math.Max(1, BlockBytes / sizeof(TElement));
+            return ArrayPool<TElement>.Shared.Rent(Math.Min(count, blockLength));
+        }
+
+        private static void WriteBlocks(ref Writer writer, List<TElement> value, int count)
+        {
+            TElement[] block = RentBlock(count);
+            try
+            {
+                int offset = 0;
+                while (offset < count)
+                {
+                    int length = Math.Min(count - offset, block.Length);
+                    value.CopyTo(offset, block, 0, length);
+                    writer.WriteUnmanagedSpan<TElement>(block.AsSpan(0, length));
+                    offset += length;
+                }
+            }
+            finally
+            {
+                ArrayPool<TElement>.Shared.Return(block);
+            }
+        }
+
+        private static void ReadBlocks(ref Reader reader, List<TElement> value, int count)
+        {
             if (value.Capacity < count)
             {
                 value.Capacity = count;
             }
 
-            if (count == 0)
-            {
-                return;
-            }
-
-            TElement[] buffer = RentBuffer(count);
+            TElement[] block = RentBlock(count);
             try
             {
-                while (count >= buffer.Length)
+                while (count >= block.Length)
                 {
-                    reader.ReadUnmanagedSpan(buffer.AsSpan());
-                    value.AddRange(buffer);
-                    count -= buffer.Length;
+                    reader.ReadUnmanagedSpan(block.AsSpan());
+                    value.AddRange(block);
+                    count -= block.Length;
                 }
 
-                // Add only the populated part of the final block without boxing an ArraySegment.
-                if (count > 0)
+                // A rented array can be larger than the final block.
+                reader.ReadUnmanagedSpan(block.AsSpan(0, count));
+                for (int i = 0; i < count; i++)
                 {
-                    reader.ReadUnmanagedSpan(buffer.AsSpan(0, count));
-                    for (int i = 0; i < count; i++)
-                    {
-                        value.Add(buffer[i]);
-                    }
+                    value.Add(block[i]);
                 }
             }
             finally
             {
-                ArrayPool<TElement>.Shared.Return(buffer);
+                ArrayPool<TElement>.Shared.Return(block);
             }
-#endif
         }
+#endif
     }
 }

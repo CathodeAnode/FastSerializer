@@ -15,7 +15,9 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
 
         [TestCase(0)]
         [TestCase(3)]
+        [TestCase(4095)]
         [TestCase(4096)]
+        [TestCase(4097)]
         [TestCase(8195)]
         public void MatchesArrayBytesAndReusesDestination(int count)
         {
@@ -44,6 +46,19 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             Assert.GreaterOrEqual(destination.Capacity, 8);
             CollectionAssert.AreEqual(source, destination);
             Assert.AreEqual(0, reader.Remaining);
+        }
+
+        [TestCase(0)]
+        [TestCase(3)]
+        public void TruncatedCountLeavesListIntact(int byteCount)
+        {
+            List<int> destination = new() { 7 };
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+            {
+                Reader reader = new(new byte[byteCount]);
+                new ListFormatter<int>().Deserialize(ref reader, ref destination);
+            });
+            CollectionAssert.AreEqual(new[] { 7 }, destination);
         }
 
         [Test]

@@ -44,6 +44,27 @@ namespace CathodeAnode.FastSerializer
             }
         }
 
+        /// <summary>Advances past <paramref name="count"/> elements and returns a reader limited to their bytes.</summary>
+        /// <remarks>The count is supplied by the caller. No length prefix is consumed.</remarks>
+        /// <exception cref="FastSerializerException">The count is negative or the complete block is unavailable.</exception>
+        [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(int) })]
+        public unsafe Reader ReadUnmanagedBlock<T>(int count)
+            where T : unmanaged
+        {
+            if (count < 0)
+            {
+                ThrowHelper.ThrowNegativeLength(count);
+            }
+
+            long byteCount = (long)count * sizeof(T);
+            if (byteCount > Remaining)
+            {
+                ThrowHelper.ThrowInsufficientBuffer(byteCount, Remaining);
+            }
+
+            return new Reader(ReadBytes((int)byteCount));
+        }
+
         /// <exception cref="ArgumentOutOfRangeException">The count exceeds the remaining bytes.</exception>
         public ReadOnlySpan<byte> ReadBytes(long count)
         {

@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Unity.Collections;
 
 namespace CathodeAnode.FastSerializer.Formatters
@@ -17,14 +18,13 @@ namespace CathodeAnode.FastSerializer.Formatters
                 ThrowHelper.ThrowArgumentNull(nameof(value));
             }
 
-            Serialize(ref writer, value.AsSpan());
+            writer.WriteLengthPrefixedSpan<TElement>(value);
         }
 
         /// <exception cref="ArgumentException">The element count and span data do not fit in the remaining buffer.</exception>
         public void Serialize(ref Writer writer, ReadOnlySpan<TElement> value)
         {
-            CollectionHelper<TElement>.WriteCount(ref writer, value.Length);
-            writer.WriteUnmanagedSpan(value);
+            writer.WriteLengthPrefixedSpan(value);
         }
 
         /// <summary>Reuses the destination array only when its length exactly matches the serialized element count.</summary>
@@ -33,17 +33,20 @@ namespace CathodeAnode.FastSerializer.Formatters
         /// a new array of the exact length, using <see cref="Array.Empty{TElement}"/> for a count of zero.
         /// Other references to the original array see the new elements only when the array is reused.
         /// </remarks>
-        /// <exception cref="FastSerializerException">The element count is negative or the input is incomplete.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">The element count is incomplete.</exception>
+        /// <exception cref="FastSerializerException">The element count is negative or the payload is incomplete.</exception>
         [ExcludeFromBurstCompatTesting("Managed array")]
-        public void Deserialize(ref Reader reader, ref TElement[] value)
+        public void Deserialize(ref Reader reader, [AllowNull] ref TElement[] value)
         {
-            int count = CollectionHelper<TElement>.ReadCount(ref reader);
+            int count = reader.ReadUnmanaged<int>();
+            Reader payload = reader.ReadUnmanagedBlock<TElement>(count);
+
             if (value is null || value.Length != count)
             {
                 value = count == 0 ? Array.Empty<TElement>() : new TElement[count];
             }
 
-            reader.ReadUnmanagedSpan(value.AsSpan());
+            payload.ReadUnmanagedSpan(value.AsSpan());
         }
     }
 }

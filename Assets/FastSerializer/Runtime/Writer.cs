@@ -46,6 +46,31 @@ namespace CathodeAnode.FastSerializer
             }
         }
 
+        /// <summary>Writes the element count and native-layout data together. Short buffers are left untouched.</summary>
+        [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(int) })]
+        public void WriteLengthPrefixedSpan<T>(ReadOnlySpan<T> values)
+            where T : unmanaged
+        {
+            Writer payload = ReserveArray<T>(values.Length);
+            payload.WriteUnmanagedSpan(values);
+        }
+
+        // The returned writer is bounded to the payload, even when the parent has space for more values.
+        internal unsafe Writer ReserveArray<T>(int count)
+            where T : unmanaged
+        {
+            long byteCount = (long)count * sizeof(T);
+            if (count < 0 || sizeof(int) + byteCount > Remaining)
+            {
+                ThrowHelper.ThrowArgument("The length and data do not fit in the remaining buffer.", nameof(count));
+            }
+
+            WriteUnmanaged(count);
+            Span<byte> payload = _destination.Slice(WrittenCount, (int)byteCount);
+            WrittenCount += payload.Length;
+            return new Writer(payload);
+        }
+
         private unsafe void WriteBytes(void* source, long count)
         {
             if (count < 0 || count > int.MaxValue)

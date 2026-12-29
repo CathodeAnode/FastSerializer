@@ -7,6 +7,43 @@ namespace CathodeAnode.FastSerializer.Tests
     public class ReaderTests
     {
         [Test]
+        public void BlockAtOddOffsetCannotConsumeTheNextValue()
+        {
+            Writer writer = new(stackalloc byte[16]);
+            writer.WriteUnmanaged((byte)1);
+            writer.WriteLengthPrefixedSpan<int>(new[] { 42, -7 });
+            writer.WriteUnmanaged((byte)9);
+
+            Reader reader = new(writer.WrittenSpan);
+            Assert.AreEqual(1, reader.ReadUnmanaged<byte>());
+            int count = reader.ReadUnmanaged<int>();
+            Assert.AreEqual(2, count);
+            Reader block = reader.ReadUnmanagedBlock<int>(count);
+            Assert.AreEqual(1, reader.Remaining);
+            Assert.AreEqual(42, block.ReadUnmanaged<int>());
+            Assert.AreEqual(-7, block.ReadUnmanaged<int>());
+            Assert.AreEqual(0, block.Remaining);
+            Assert.AreEqual(9, reader.ReadUnmanaged<byte>());
+        }
+
+        [TestCase(-1)]
+        [TestCase(2)]
+        [TestCase(536_870_913)]
+        public void InvalidBlockDoesNotAdvanceReader(int count)
+        {
+            Reader reader = new(new byte[sizeof(long)]);
+            try
+            {
+                reader.ReadUnmanagedBlock<long>(count);
+                Assert.Fail("Expected a negative, truncated or oversized block to be rejected.");
+            }
+            catch (FastSerializerException)
+            {
+                Assert.AreEqual(0, reader.Consumed);
+            }
+        }
+
+        [Test]
         public void UnmanagedSpanFillsOnlyTheDestinationSlice()
         {
             Span<byte> buffer = stackalloc byte[2 + 2 * sizeof(int)];

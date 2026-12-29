@@ -99,7 +99,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         public void ShortOutputLeavesBufferUnchanged()
         {
             byte[] buffer = { 1, 2, 3, 4, 5, 6, 7 };
-            Assert.Throws<ArgumentException>(() =>
+            Assert.Throws<FastSerializerException>(() =>
             {
                 Writer writer = new(buffer);
                 new StringFormatter().Serialize(ref writer, "abc");
@@ -110,7 +110,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         private static void AssertRejected(byte[] source)
         {
             string value = "original";
-            Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Assert.Throws<FastSerializerException>(() =>
             {
                 Reader reader = new(source);
                 new StringFormatter().Deserialize(ref reader, ref value);

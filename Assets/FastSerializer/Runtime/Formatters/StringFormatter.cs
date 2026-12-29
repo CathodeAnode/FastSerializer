@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.InteropServices;
 
 namespace CathodeAnode.FastSerializer.Formatters
 {
@@ -12,7 +13,9 @@ namespace CathodeAnode.FastSerializer.Formatters
                 return;
             }
 
-            writer.WriteLengthPrefixedSpan(value.AsSpan());
+            Span<byte> bytes = writer.ReserveBytes(sizeof(int) + (long)value.Length * sizeof(char));
+            BitConverter.TryWriteBytes(bytes, value.Length);
+            MemoryMarshal.AsBytes(value.AsSpan()).CopyTo(bytes.Slice(sizeof(int)));
         }
 
         public unsafe void Deserialize(ref Reader reader, ref string? value)
@@ -23,6 +26,11 @@ namespace CathodeAnode.FastSerializer.Formatters
             {
                 value = null;
                 return;
+            }
+
+            if (length < 0)
+            {
+                ThrowHelper.ThrowNegativeLength(length);
             }
 
             if (length == 0)
@@ -36,12 +44,8 @@ namespace CathodeAnode.FastSerializer.Formatters
             {
                 value = string.Create(length, (IntPtr)source, static (destination, state) =>
                 {
-                    int byteCount = destination.Length * sizeof(char);
-                    fixed (char* target = destination)
-                    {
-                        new ReadOnlySpan<byte>((void*)state, byteCount)
-                            .CopyTo(new Span<byte>(target, byteCount));
-                    }
+                    Span<byte> target = MemoryMarshal.AsBytes(destination);
+                    new ReadOnlySpan<byte>((void*)state, target.Length).CopyTo(target);
                 });
             }
         }

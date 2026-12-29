@@ -14,8 +14,15 @@ namespace CathodeAnode.FastSerializer.Tests
         public static void ConvertEqual<T>(T value)
             where T : unmanaged
         {
-            byte[] bytes = Serializer.Serialize(value);
-            Assert.AreEqual(value, Serializer.Deserialize<T>(bytes));
+            Writer writer = new(stackalloc byte[64]);
+            Serializer.Serialize(ref writer, in value);
+
+            Reader reader = new(writer.WrittenSpan);
+            T actual = default;
+            Serializer.Deserialize(ref reader, ref actual);
+
+            Assert.AreEqual(value, actual);
+            Assert.AreEqual(0, reader.Remaining);
         }
 
         public static void ConvertEqual<TFormatter, T>(T value)

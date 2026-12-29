@@ -71,7 +71,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         public void ShortOutputThrows()
         {
             byte[] buffer = new byte[sizeof(int)];
-            Assert.Throws<ArgumentException>(() =>
+            Assert.Throws<FastSerializerException>(() =>
             {
                 Writer writer = new(buffer);
                 new NullableFormatter<int>().Serialize(ref writer, 42);
@@ -81,7 +81,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         private static void AssertRejected(byte[] source)
         {
             int? value = 7;
-            Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Assert.Throws<FastSerializerException>(() =>
             {
                 Reader reader = new(source);
                 new NullableFormatter<int>().Deserialize(ref reader, ref value);

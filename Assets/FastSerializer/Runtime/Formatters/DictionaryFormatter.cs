@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 
 namespace CathodeAnode.FastSerializer.Formatters
 {
@@ -7,7 +8,8 @@ namespace CathodeAnode.FastSerializer.Formatters
         where TKey : unmanaged
         where TValue : unmanaged
     {
-        public void Serialize(ref Writer writer, in Dictionary<TKey, TValue>? value)
+        /// <exception cref="FastSerializerException">The count and data do not fit in the remaining buffer.</exception>
+        public unsafe void Serialize(ref Writer writer, in Dictionary<TKey, TValue>? value)
         {
             if (value is null)
             {
@@ -15,17 +17,21 @@ namespace CathodeAnode.FastSerializer.Formatters
                 return;
             }
 
-            Writer payload = writer.ReserveArray<KeyValuePair<TKey, TValue>>(value.Count);
+            int count = value.Count;
+            int elementSize = sizeof(KeyValuePair<TKey, TValue>);
+            Span<byte> bytes = writer.ReserveBytes(sizeof(int) + (long)count * elementSize);
+            BitConverter.TryWriteBytes(bytes, count);
+            Span<byte> payload = bytes.Slice(sizeof(int));
             foreach (KeyValuePair<TKey, TValue> pair in value)
             {
-                payload.WriteUnmanaged(pair);
+                new ReadOnlySpan<byte>(&pair, elementSize).CopyTo(payload);
+                payload = payload.Slice(elementSize);
             }
         }
 
         /// <summary>Reuses the destination and its comparer, or creates a dictionary with the default comparer.</summary>
-        /// <exception cref="ArgumentOutOfRangeException">The element count is incomplete.</exception>
-        /// <exception cref="FastSerializerException">The count is below -1, the payload is incomplete or keys repeat.</exception>
-        public void Deserialize(ref Reader reader, ref Dictionary<TKey, TValue>? value)
+        /// <exception cref="FastSerializerException">The count is below -1, the input is incomplete or keys repeat.</exception>
+        public unsafe void Deserialize(ref Reader reader, ref Dictionary<TKey, TValue>? value)
         {
             int count = reader.ReadUnmanaged<int>();
             if (count == -1)
@@ -34,7 +40,13 @@ namespace CathodeAnode.FastSerializer.Formatters
                 return;
             }
 
-            Reader payload = reader.ReadUnmanagedBlock<KeyValuePair<TKey, TValue>>(count);
+            if (count < 0)
+            {
+                ThrowHelper.ThrowNegativeLength(count);
+            }
+
+            int elementSize = sizeof(KeyValuePair<TKey, TValue>);
+            ReadOnlySpan<byte> bytes = reader.ReadBytes((long)count * elementSize);
 
             if (value is null)
             {
@@ -48,7 +60,8 @@ namespace CathodeAnode.FastSerializer.Formatters
 
             for (int i = 0; i < count; i++)
             {
-                KeyValuePair<TKey, TValue> pair = payload.ReadUnmanaged<KeyValuePair<TKey, TValue>>();
+                KeyValuePair<TKey, TValue> pair = MemoryMarshal.Read<KeyValuePair<TKey, TValue>>(bytes);
+                bytes = bytes.Slice(elementSize);
                 if (!value.TryAdd(pair.Key, pair.Value))
                 {
                     ThrowHelper.ThrowMessage("The serialized dictionary contains duplicate keys.");

@@ -31,7 +31,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         public void TruncatedLengthLeavesDestinationUnchanged()
         {
             FixedString32Bytes value = new("original");
-            Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Assert.Throws<FastSerializerException>(() =>
             {
                 Reader reader = new(new byte[sizeof(int) - 1]);
                 new FixedStringFormatter<FixedString32Bytes>().Deserialize(ref reader, ref value);
@@ -60,7 +60,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         {
             FixedString32Bytes value = new("é");
             byte[] buffer = { 1, 2, 3, 4, 5 };
-            Assert.Throws<ArgumentException>(() =>
+            Assert.Throws<FastSerializerException>(() =>
             {
                 Writer writer = new(buffer);
                 new FixedStringFormatter<FixedString32Bytes>().Serialize(ref writer, value);

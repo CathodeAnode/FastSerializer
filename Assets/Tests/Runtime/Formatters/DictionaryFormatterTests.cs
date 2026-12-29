@@ -31,6 +31,19 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             Assert.AreEqual(0, reader.Remaining);
         }
 
+        [Test]
+        public void ShortOutputLeavesBufferUnchanged()
+        {
+            Dictionary<int, int> source = new() { [1] = 2 };
+            byte[] buffer = new byte[2 * sizeof(int)];
+            Assert.Throws<FastSerializerException>(() =>
+            {
+                Writer writer = new(buffer);
+                new DictionaryFormatter<int, int>().Serialize(ref writer, source);
+            });
+            CollectionAssert.AreEqual(new byte[buffer.Length], buffer);
+        }
+
         [TestCase(-2)]
         [TestCase(1)]
         [TestCase(int.MaxValue)]

@@ -7,17 +7,19 @@ namespace CathodeAnode.FastSerializer.Formatters
     public readonly struct FixedStringFormatter<T> : IFormatter<T>
         where T : unmanaged, INativeList<byte>, IUTF8Bytes
     {
-        /// <exception cref="ArgumentException">The byte count and UTF-8 data do not fit in the remaining buffer.</exception>
+        /// <exception cref="FastSerializerException">The byte count and UTF-8 data do not fit in the remaining buffer.</exception>
         public unsafe void Serialize(ref Writer writer, in T value)
         {
             fixed (T* ptr = &value)
             {
-                writer.WriteLengthPrefixedSpan(new ReadOnlySpan<byte>(ptr->GetUnsafePtr(), ptr->Length));
+                int length = ptr->Length;
+                Span<byte> bytes = writer.ReserveBytes(sizeof(int) + (long)length);
+                BitConverter.TryWriteBytes(bytes, length);
+                new ReadOnlySpan<byte>(ptr->GetUnsafePtr(), length).CopyTo(bytes.Slice(sizeof(int)));
             }
         }
 
-        /// <exception cref="ArgumentOutOfRangeException">The length prefix is incomplete.</exception>
-        /// <exception cref="FastSerializerException">The length is invalid or the payload is incomplete. The destination is unchanged.</exception>
+        /// <exception cref="FastSerializerException">The length is invalid or the input is incomplete. The destination is unchanged.</exception>
         public unsafe void Deserialize(ref Reader reader, ref T value)
         {
             int length = reader.ReadUnmanaged<int>();
@@ -26,7 +28,7 @@ namespace CathodeAnode.FastSerializer.Formatters
                 ThrowHelper.ThrowInvalidLength(length, value.Capacity);
             }
 
-            Reader payload = reader.ReadUnmanagedBlock<byte>(length);
+            ReadOnlySpan<byte> bytes = reader.ReadBytes(length);
             if (!value.TryResize(length, NativeArrayOptions.UninitializedMemory))
             {
                 ThrowHelper.ThrowInvalidLength(length, value.Capacity);
@@ -34,7 +36,7 @@ namespace CathodeAnode.FastSerializer.Formatters
 
             fixed (T* ptr = &value)
             {
-                payload.ReadUnmanagedSpan(new Span<byte>(ptr->GetUnsafePtr(), length));
+                bytes.CopyTo(new Span<byte>(ptr->GetUnsafePtr(), length));
             }
         }
     }

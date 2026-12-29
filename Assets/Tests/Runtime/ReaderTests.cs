@@ -1,5 +1,4 @@
 using System;
-using System.Runtime.InteropServices;
 using NUnit.Framework;
 
 namespace CathodeAnode.FastSerializer.Tests
@@ -7,97 +6,53 @@ namespace CathodeAnode.FastSerializer.Tests
     public class ReaderTests
     {
         [Test]
-        public void BlockAtOddOffsetCannotConsumeTheNextValue()
+        public void NegativeByteCountRejectsCountWithoutAdvancing()
         {
-            Writer writer = new(stackalloc byte[16]);
-            writer.WriteUnmanaged((byte)1);
-            writer.WriteLengthPrefixedSpan<int>(new[] { 42, -7 });
-            writer.WriteUnmanaged((byte)9);
-
-            Reader reader = new(writer.WrittenSpan);
-            Assert.AreEqual(1, reader.ReadUnmanaged<byte>());
-            int count = reader.ReadUnmanaged<int>();
-            Assert.AreEqual(2, count);
-            Reader block = reader.ReadUnmanagedBlock<int>(count);
-            Assert.AreEqual(1, reader.Remaining);
-            Assert.AreEqual(42, block.ReadUnmanaged<int>());
-            Assert.AreEqual(-7, block.ReadUnmanaged<int>());
-            Assert.AreEqual(0, block.Remaining);
-            Assert.AreEqual(9, reader.ReadUnmanaged<byte>());
-        }
-
-        [TestCase(-1)]
-        [TestCase(2)]
-        [TestCase(536_870_913)]
-        public void InvalidBlockDoesNotAdvanceReader(int count)
-        {
-            Reader reader = new(new byte[sizeof(long)]);
+            Reader reader = new(stackalloc byte[4]);
             try
             {
-                reader.ReadUnmanagedBlock<long>(count);
-                Assert.Fail("Expected a negative, truncated or oversized block to be rejected.");
+                reader.ReadBytes(-1);
+                Assert.Fail("Expected a negative byte count to be rejected.");
             }
-            catch (FastSerializerException)
+            catch (ArgumentOutOfRangeException error)
             {
+                Assert.AreEqual("count", error.ParamName);
                 Assert.AreEqual(0, reader.Consumed);
             }
         }
 
-        [Test]
-        public void UnmanagedSpanFillsOnlyTheDestinationSlice()
+        [TestCase(4L)]
+        [TestCase(4_294_967_297L)]
+        public void TruncatedInputReportsByteCountsWithoutAdvancing(long count)
         {
-            Span<byte> buffer = stackalloc byte[2 + 2 * sizeof(int)];
-            Writer writer = new(buffer);
-            writer.WriteUnmanaged((byte)1);
-            writer.WriteUnmanaged(42);
-            writer.WriteUnmanaged(-7);
-            writer.WriteUnmanaged((byte)9);
-
-            Span<int> values = stackalloc int[] { 10, 11, 12, 13 };
-            Reader reader = new(writer.WrittenSpan);
+            Reader reader = new(new byte[] { 1, 2, 3, 4 });
             reader.ReadBytes(1);
-            reader.ReadUnmanagedSpan(Span<int>.Empty);
-            reader.ReadUnmanagedSpan(values.Slice(1, 2));
-
-            CollectionAssert.AreEqual(new[] { 10, 42, -7, 13 }, values.ToArray());
-            Assert.AreEqual(1 + 2 * sizeof(int), reader.Consumed);
-            Assert.AreEqual(9, reader.ReadUnmanaged<byte>());
-        }
-
-        [Test]
-        public void UnmanagedSpanRejectsByteCountThatWouldWrapToEight()
-        {
-            // Only the length is under test. Even a wrapped copy would touch just the first long.
-            long value = 42;
-            Span<long> destination = MemoryMarshal.CreateSpan(ref value, 536_870_913);
-            Reader reader = new(new byte[sizeof(long)]);
             try
             {
-                reader.ReadUnmanagedSpan(destination);
-                Assert.Fail("The byte count must not wrap to eight.");
+                reader.ReadBytes(count);
+                Assert.Fail("Expected the read to exceed the remaining bytes.");
             }
-            catch (ArgumentOutOfRangeException)
+            catch (FastSerializerException error)
             {
-                Assert.AreEqual(0, reader.Consumed);
-                Assert.AreEqual(42, value);
+                StringAssert.Contains($"{count} bytes", error.Message);
+                StringAssert.Contains("3 remain", error.Message);
+                Assert.AreEqual(1, reader.Consumed);
+                Assert.AreEqual(2, reader.ReadUnmanaged<byte>());
             }
         }
 
         [Test]
-        public void UnmanagedSpanRejectsShortInputWithoutReading()
+        public void ReadBytesReturnsOnlyRequestedSlice()
         {
-            Reader reader = new(new byte[sizeof(int)]);
-            int[] destination = { 1, 2 };
-            try
-            {
-                reader.ReadUnmanagedSpan(destination.AsSpan());
-                Assert.Fail("Expected the reader to reject a partial span.");
-            }
-            catch (ArgumentOutOfRangeException)
-            {
-                Assert.AreEqual(0, reader.Consumed);
-                CollectionAssert.AreEqual(new[] { 1, 2 }, destination);
-            }
+            byte[] source = { 1, 2, 3, 4 };
+            Reader reader = new(source);
+            reader.ReadBytes(1);
+            ReadOnlySpan<byte> bytes = reader.ReadBytes(2);
+            source[1] = 42;
+
+            CollectionAssert.AreEqual(new byte[] { 42, 3 }, bytes.ToArray());
+            Assert.AreEqual(4, reader.ReadUnmanaged<byte>());
+            Assert.AreEqual(0, reader.Remaining);
         }
 
         [Test]
@@ -124,28 +79,6 @@ namespace CathodeAnode.FastSerializer.Tests
             Assert.IsTrue(reader.ReadBytes(0).IsEmpty);
             Assert.AreEqual(0, reader.Consumed);
             Assert.AreEqual(0, reader.Remaining);
-        }
-
-        [TestCase(-1)]
-        [TestCase(3)]
-        public void ReadInvalidCountThrowsWithoutAdvancing(int count)
-        {
-            Reader reader = new(new byte[] { 1, 2, 3 });
-            _ = reader.ReadBytes(1);
-
-            bool threw = false;
-            try
-            {
-                _ = reader.ReadBytes(count);
-            }
-            catch (ArgumentOutOfRangeException)
-            {
-                threw = true;
-            }
-
-            Assert.IsTrue(threw);
-            Assert.AreEqual(1, reader.Consumed);
-            Assert.AreEqual(2, reader.Remaining);
         }
     }
 }

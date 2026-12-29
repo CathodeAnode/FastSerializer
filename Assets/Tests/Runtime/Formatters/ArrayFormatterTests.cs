@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using CathodeAnode.FastSerializer.Formatters;
 using NUnit.Framework;
 using Unity.Collections;
@@ -14,6 +15,43 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             TestHelper.ConvertEqual<ArrayFormatter<int>, int[]>(Array.Empty<int>());
             TestHelper.ConvertEqual<ArrayFormatter<TestPoint>, TestPoint[]>(
                 new[] { new TestPoint { X = 1, Y = -2 }, new TestPoint { X = 7, Y = 42 } });
+        }
+
+        [Test]
+        public void RoundTripsAtOddOffsetAndLeavesNextValueUnread()
+        {
+            ArrayFormatter<int> formatter = default;
+            Writer writer = new(stackalloc byte[2 + 3 * sizeof(int)]);
+            writer.WriteUnmanaged((byte)1);
+            formatter.Serialize(ref writer, new[] { 42, -7 });
+            writer.WriteUnmanaged((byte)9);
+
+            Reader reader = new(writer.WrittenSpan);
+            int[] destination = Array.Empty<int>();
+            Assert.AreEqual(1, reader.ReadUnmanaged<byte>());
+            formatter.Deserialize(ref reader, ref destination);
+            CollectionAssert.AreEqual(new[] { 42, -7 }, destination);
+            Assert.AreEqual(9, reader.ReadUnmanaged<byte>());
+            Assert.AreEqual(0, reader.Remaining);
+        }
+
+        [Test]
+        public void RejectsOverflowBeforeWritingCount()
+        {
+            long first = 42;
+            ReadOnlySpan<long> source = MemoryMarshal.CreateReadOnlySpan(ref first, 536_870_913);
+            byte[] buffer = new byte[sizeof(int) + sizeof(long)];
+            Writer writer = new(buffer);
+            try
+            {
+                new ArrayFormatter<long>().Serialize(ref writer, source);
+                Assert.Fail("The byte count must not wrap to eight.");
+            }
+            catch (FastSerializerException)
+            {
+                Assert.AreEqual(0, writer.WrittenCount);
+                CollectionAssert.AreEqual(new byte[buffer.Length], buffer);
+            }
         }
 
         [Test]
@@ -100,7 +138,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
                 new ArrayFormatter<int>().Deserialize(ref reader, ref destination);
                 Assert.Fail("Expected an incomplete count to be rejected.");
             }
-            catch (ArgumentOutOfRangeException)
+            catch (FastSerializerException)
             {
                 Assert.AreEqual(0, reader.Consumed);
                 Assert.IsNull(destination);
@@ -123,7 +161,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
                 new ArrayFormatter<int>().Serialize(ref writer, source);
                 Assert.Fail("A partial array must not be written.");
             }
-            catch (ArgumentException)
+            catch (FastSerializerException)
             {
                 Assert.AreEqual(1, writer.WrittenCount);
             }

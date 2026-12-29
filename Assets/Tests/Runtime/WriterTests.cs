@@ -1,5 +1,4 @@
 using System;
-using System.Runtime.InteropServices;
 using NUnit.Framework;
 
 namespace CathodeAnode.FastSerializer.Tests
@@ -7,73 +6,54 @@ namespace CathodeAnode.FastSerializer.Tests
     public class WriterTests
     {
         [Test]
-        public void LengthPrefixedSpanRejectsOverflowBeforeWritingThePrefix()
+        public void ReserveBytesReturnsWritableSliceAndAdvancesWriter()
         {
-            long first = 42;
-            ReadOnlySpan<long> source = MemoryMarshal.CreateReadOnlySpan(ref first, 536_870_913);
-            byte[] buffer = new byte[sizeof(int) + sizeof(long)];
-            Writer writer = new(buffer);
-            try
-            {
-                writer.WriteLengthPrefixedSpan(source);
-                Assert.Fail("The byte count must not wrap to eight.");
-            }
-            catch (ArgumentException)
-            {
-                Assert.AreEqual(0, writer.WrittenCount);
-                CollectionAssert.AreEqual(new byte[buffer.Length], buffer);
-            }
+            Writer writer = new(stackalloc byte[4]);
+            writer.WriteUnmanaged((byte)1);
+            Span<byte> bytes = writer.ReserveBytes(2);
+            Assert.AreEqual(2, bytes.Length);
+            Assert.AreEqual(3, writer.WrittenCount);
+            bytes.Fill(2);
+            writer.ReserveBytes(1)[0] = 3;
+
+            Assert.IsTrue(writer.ReserveBytes(0).IsEmpty);
+            Assert.AreEqual(0, writer.Remaining);
+            CollectionAssert.AreEqual(new byte[] { 1, 2, 2, 3 }, writer.WrittenSpan.ToArray());
         }
 
         [Test]
-        public void UnmanagedSpanWritesOnlyElementsAtCurrentOffset()
+        public void NegativeReservationRejectsCountWithoutAdvancing()
         {
-            ReadOnlySpan<int> values = stackalloc int[] { 42, -7 };
-            Span<byte> buffer = stackalloc byte[1 + 2 * sizeof(int)];
+            Writer writer = new(stackalloc byte[4]);
+            try
+            {
+                writer.ReserveBytes(-1);
+                Assert.Fail("Expected a negative byte count to be rejected.");
+            }
+            catch (ArgumentOutOfRangeException error)
+            {
+                Assert.AreEqual("count", error.ParamName);
+                Assert.AreEqual(0, writer.WrittenCount);
+            }
+        }
+
+        [TestCase(4L)]
+        [TestCase(4_294_967_297L)]
+        public void InsufficientSpaceReportsByteCountsAndLeavesWriterUnchanged(long count)
+        {
+            byte[] buffer = { 0, 2, 3, 4 };
             Writer writer = new(buffer);
             writer.WriteUnmanaged((byte)1);
-            writer.WriteUnmanagedSpan(values);
-            writer.WriteUnmanagedSpan(ReadOnlySpan<int>.Empty);
-
-            Assert.AreEqual(buffer.Length, writer.WrittenCount);
-            Assert.AreEqual(1, buffer[0]);
-            Assert.AreEqual(42, BitConverter.ToInt32(buffer.Slice(1)));
-            Assert.AreEqual(-7, BitConverter.ToInt32(buffer.Slice(1 + sizeof(int))));
-        }
-
-        [Test]
-        public void UnmanagedSpanRejectsByteCountThatWouldWrapToEight()
-        {
-            // Only the length is under test. Even a wrapped copy would touch just the first long.
-            long value = 42;
-            ReadOnlySpan<long> source = MemoryMarshal.CreateReadOnlySpan(ref value, 536_870_913);
-            byte[] buffer = new byte[sizeof(long)];
-            Writer writer = new(buffer);
             try
             {
-                writer.WriteUnmanagedSpan(source);
-                Assert.Fail("The byte count must not wrap to eight.");
+                writer.ReserveBytes(count);
+                Assert.Fail("Expected the reservation to exceed the remaining space.");
             }
-            catch (ArgumentException)
+            catch (FastSerializerException error)
             {
-                Assert.AreEqual(0, writer.WrittenCount);
-                CollectionAssert.AreEqual(new byte[sizeof(long)], buffer);
-            }
-        }
-
-        [Test]
-        public void UnmanagedSpanRejectsShortBufferWithoutWriting()
-        {
-            byte[] buffer = { 1, 2, 3, 4 };
-            Writer writer = new(buffer);
-            try
-            {
-                writer.WriteUnmanagedSpan<int>(new[] { 42, -7 });
-                Assert.Fail("Expected the writer to reject a partial span.");
-            }
-            catch (ArgumentException)
-            {
-                Assert.AreEqual(0, writer.WrittenCount);
+                StringAssert.Contains($"{count} bytes", error.Message);
+                StringAssert.Contains("3 remain", error.Message);
+                Assert.AreEqual(1, writer.WrittenCount);
                 CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 4 }, buffer);
             }
         }
@@ -114,20 +94,17 @@ namespace CathodeAnode.FastSerializer.Tests
             Writer writer = new(buffer);
             writer.WriteBytes(new byte[] { 1 });
 
-            bool threw = false;
             try
             {
                 writer.WriteBytes(new byte[] { 2, 3 });
+                Assert.Fail("Expected the write to exceed the remaining space.");
             }
-            catch (ArgumentException)
+            catch (FastSerializerException)
             {
-                threw = true;
+                Assert.AreEqual(1, writer.WrittenCount);
+                Assert.AreEqual(1, writer.Remaining);
+                CollectionAssert.AreEqual(new byte[] { 1, 0xBB }, buffer);
             }
-
-            Assert.IsTrue(threw);
-            Assert.AreEqual(1, writer.WrittenCount);
-            Assert.AreEqual(1, writer.Remaining);
-            CollectionAssert.AreEqual(new byte[] { 1, 0xBB }, buffer);
         }
     }
 }

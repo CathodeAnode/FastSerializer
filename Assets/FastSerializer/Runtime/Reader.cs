@@ -21,6 +21,7 @@ namespace CathodeAnode.FastSerializer
         /// <summary>Number of unread bytes.</summary>
         public readonly int Remaining => _source.Length - Consumed;
 
+        /// <exception cref="FastSerializerException">Too few bytes remain to read the value.</exception>
         [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(int) })]
         public unsafe T ReadUnmanaged<T>()
             where T : unmanaged
@@ -31,57 +32,23 @@ namespace CathodeAnode.FastSerializer
             return value;
         }
 
-        /// <summary>Fills the entire destination in native layout without reading a length prefix.</summary>
-        /// <exception cref="ArgumentOutOfRangeException">Too few bytes remain to fill the destination.</exception>
-        [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(int) })]
-        public unsafe void ReadUnmanagedSpan<T>(Span<T> destination)
-            where T : unmanaged
-        {
-            ReadOnlySpan<byte> bytes = ReadBytes((long)destination.Length * sizeof(T));
-            fixed (T* target = destination)
-            {
-                bytes.CopyTo(new Span<byte>(target, bytes.Length));
-            }
-        }
-
-        /// <summary>Advances past <paramref name="count"/> elements and returns a reader limited to their bytes.</summary>
-        /// <remarks>The count is supplied by the caller. No length prefix is consumed.</remarks>
-        /// <exception cref="FastSerializerException">The count is negative or the complete block is unavailable.</exception>
-        [GenerateTestsForBurstCompatibility(GenericTypeArguments = new[] { typeof(int) })]
-        public unsafe Reader ReadUnmanagedBlock<T>(int count)
-            where T : unmanaged
-        {
-            if (count < 0)
-            {
-                ThrowHelper.ThrowNegativeLength(count);
-            }
-
-            long byteCount = (long)count * sizeof(T);
-            if (byteCount > Remaining)
-            {
-                ThrowHelper.ThrowInsufficientBuffer(byteCount, Remaining);
-            }
-
-            return new Reader(ReadBytes((int)byteCount));
-        }
-
-        /// <exception cref="ArgumentOutOfRangeException">The count exceeds the remaining bytes.</exception>
+        /// <summary>Returns the requested bytes and advances the reader.</summary>
+        /// <exception cref="ArgumentOutOfRangeException">The count is negative.</exception>
+        /// <exception cref="FastSerializerException">The count exceeds the remaining bytes.</exception>
         public ReadOnlySpan<byte> ReadBytes(long count)
         {
-            // Burst can omit checked arithmetic. Narrow only after verifying the span length fits.
-            if (count < 0 || count > int.MaxValue)
+            if (count < 0)
             {
                 ThrowHelper.ThrowArgumentOutOfRange(nameof(count));
             }
 
-            return ReadBytes((int)count);
-        }
+            if (count > Remaining)
+            {
+                ThrowHelper.ThrowInsufficientBuffer(count, Remaining);
+            }
 
-        /// <exception cref="ArgumentOutOfRangeException">The count is negative or exceeds the remaining bytes.</exception>
-        public ReadOnlySpan<byte> ReadBytes(int count)
-        {
-            ReadOnlySpan<byte> bytes = _source.Slice(Consumed, count);
-            Consumed += count;
+            ReadOnlySpan<byte> bytes = _source.Slice(Consumed, (int)count);
+            Consumed += bytes.Length;
             return bytes;
         }
     }

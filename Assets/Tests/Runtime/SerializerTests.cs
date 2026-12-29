@@ -16,32 +16,43 @@ namespace CathodeAnode.FastSerializer.Tests
         }
 
         [Test]
-        public void SpanOverloadsWriteAndReadSingleValue()
+        public void UsesGeneratedFormatterAtCurrentPosition()
         {
-            const int Value = 0x12345678;
-            Span<byte> buffer = stackalloc byte[6];
-            buffer.Fill(0xFF);
+            GeneratedPoint source = new() { X = 1, Y = 2, Excluded = 3 };
+            Writer writer = new(stackalloc byte[2 + 2 * sizeof(int)]);
+            writer.WriteUnmanaged((byte)42);
+            Serializer.Serialize(ref writer, in source);
+            writer.WriteUnmanaged((byte)7);
 
-            int written = Serializer.Serialize(buffer.Slice(1), Value);
-            Assert.AreEqual(sizeof(int), written);
-            Assert.AreEqual(0xFF, buffer[0]);
-            Assert.AreEqual(0xFF, buffer[5]);
+            Reader reader = new(writer.WrittenSpan);
+            Assert.AreEqual(42, reader.ReadUnmanaged<byte>());
+            GeneratedPoint destination = new() { Excluded = 99 };
+            Serializer.Deserialize(ref reader, ref destination);
 
-            int actual = 0;
-            int consumed = Serializer.Deserialize(buffer.Slice(1), ref actual);
-            Assert.AreEqual(written, consumed);
-            Assert.AreEqual(Value, actual);
+            Assert.AreEqual(source.X, destination.X);
+            Assert.AreEqual(source.Y, destination.Y);
+            Assert.AreEqual(99, destination.Excluded);
+            Assert.AreEqual(7, reader.ReadUnmanaged<byte>());
+            Assert.AreEqual(0, reader.Remaining);
         }
 
         [Test]
         public void ShortBuffersThrowWithoutMutating()
         {
             byte[] dest = new byte[] { 1, 2, 3 };
-            Assert.Throws<ArgumentException>(() => Serializer.Serialize(dest, 42));
+            Assert.Throws<FastSerializerException>(() =>
+            {
+                Writer writer = new(dest);
+                Serializer.Serialize(ref writer, 42);
+            });
             CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, dest);
 
             int value = 123;
-            Assert.Throws<ArgumentOutOfRangeException>(() => Serializer.Deserialize(new byte[3], ref value));
+            Assert.Throws<FastSerializerException>(() =>
+            {
+                Reader reader = new(dest);
+                Serializer.Deserialize(ref reader, ref value);
+            });
             Assert.AreEqual(123, value);
         }
     }

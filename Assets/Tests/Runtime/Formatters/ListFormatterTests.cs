@@ -13,6 +13,19 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             TestHelper.ConvertEqual<ListFormatter<int>, List<int>>(new List<int> { 4, 4, -8 });
         }
 
+        [Test]
+        public void ShortOutputLeavesBufferUnchanged()
+        {
+            List<int> source = new() { 1, 2 };
+            byte[] buffer = new byte[2 * sizeof(int)];
+            Assert.Throws<FastSerializerException>(() =>
+            {
+                Writer writer = new(buffer);
+                new ListFormatter<int>().Serialize(ref writer, source);
+            });
+            CollectionAssert.AreEqual(new byte[buffer.Length], buffer);
+        }
+
         [TestCase(0)]
         [TestCase(3)]
         [TestCase(4095)]
@@ -53,7 +66,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         public void TruncatedCountLeavesListIntact(int byteCount)
         {
             List<int> destination = new() { 7 };
-            Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Assert.Throws<FastSerializerException>(() =>
             {
                 Reader reader = new(new byte[byteCount]);
                 new ListFormatter<int>().Deserialize(ref reader, ref destination);

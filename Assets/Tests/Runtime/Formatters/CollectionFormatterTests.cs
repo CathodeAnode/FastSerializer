@@ -45,6 +45,19 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             CollectionAssert.AreEqual(new[] { 5, 9 }, destination);
         }
 
+        [Test]
+        public void ShortOutputLeavesBufferUnchanged()
+        {
+            LinkedList<int> source = new(new[] { 1, 2 });
+            byte[] buffer = new byte[2 * sizeof(int)];
+            Assert.Throws<FastSerializerException>(() =>
+            {
+                Writer writer = new(buffer);
+                new CollectionFormatter<LinkedList<int>, int>().Serialize(ref writer, source);
+            });
+            CollectionAssert.AreEqual(new byte[buffer.Length], buffer);
+        }
+
         [TestCase(-1)]
         [TestCase(2)]
         [TestCase(int.MaxValue)]

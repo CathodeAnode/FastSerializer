@@ -1,9 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
-#if !NET8_0_OR_GREATER
-using System.Buffers;
-#endif
 
 namespace CathodeAnode.FastSerializer.Formatters
 {
@@ -26,9 +23,11 @@ namespace CathodeAnode.FastSerializer.Formatters
 #if NET8_0_OR_GREATER
             MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(value)).CopyTo(payload);
 #else
-            if (count > 0)
+            for (int i = 0; i < count; i++)
             {
-                WriteBlocks(payload, value, count);
+                TElement element = value[i];
+                MemoryMarshal.Write(payload, ref element);
+                payload = payload.Slice(sizeof(TElement));
             }
 #endif
         }
@@ -57,76 +56,17 @@ namespace CathodeAnode.FastSerializer.Formatters
             bytes.CopyTo(MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(value)));
 #else
             value.Clear();
-            if (count > 0)
-            {
-                ReadBlocks(bytes, value, count);
-            }
-#endif
-        }
-
-#if !NET8_0_OR_GREATER
-        // Unity's .NET Standard profile has no public span view of List<T>.
-        // Use bounded bulk copies instead of renting storage for the entire list.
-        private static unsafe TElement[] RentBlock(int count)
-        {
-            const int BlockBytes = 16 * 1024;
-            int blockLength = Math.Max(1, BlockBytes / sizeof(TElement));
-            return ArrayPool<TElement>.Shared.Rent(Math.Min(count, blockLength));
-        }
-
-        private static void WriteBlocks(Span<byte> destination, List<TElement> value, int count)
-        {
-            TElement[] block = RentBlock(count);
-            try
-            {
-                int offset = 0;
-                while (offset < count)
-                {
-                    int length = Math.Min(count - offset, block.Length);
-                    value.CopyTo(offset, block, 0, length);
-                    Span<byte> bytes = MemoryMarshal.AsBytes(block.AsSpan(0, length));
-                    bytes.CopyTo(destination);
-                    destination = destination.Slice(bytes.Length);
-                    offset += length;
-                }
-            }
-            finally
-            {
-                ArrayPool<TElement>.Shared.Return(block);
-            }
-        }
-
-        private static void ReadBlocks(ReadOnlySpan<byte> source, List<TElement> value, int count)
-        {
             if (value.Capacity < count)
             {
                 value.Capacity = count;
             }
 
-            TElement[] block = RentBlock(count);
-            try
+            for (int i = 0; i < count; i++)
             {
-                while (count >= block.Length)
-                {
-                    Span<byte> bytes = MemoryMarshal.AsBytes(block.AsSpan());
-                    source.Slice(0, bytes.Length).CopyTo(bytes);
-                    source = source.Slice(bytes.Length);
-                    value.AddRange(block);
-                    count -= block.Length;
-                }
-
-                // A rented array can be larger than the final block.
-                source.CopyTo(MemoryMarshal.AsBytes(block.AsSpan(0, count)));
-                for (int i = 0; i < count; i++)
-                {
-                    value.Add(block[i]);
-                }
+                value.Add(MemoryMarshal.Read<TElement>(bytes));
+                bytes = bytes.Slice(sizeof(TElement));
             }
-            finally
-            {
-                ArrayPool<TElement>.Shared.Return(block);
-            }
-        }
 #endif
+        }
     }
 }

@@ -75,5 +75,25 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             Serializer.Serialize(ref dynamicWriter, source.Labels);
             CollectionAssert.AreEqual(writer.WrittenSpan.ToArray(), dynamicWriter.WrittenSpan.ToArray());
         }
+
+        [Test]
+        public void RegistryRoundTripsSequences()
+        {
+            int[] data = { 2, 5, 7 };
+            CollectionAssert.AreEqual(data, RoundTrip(new Queue<int>(data)));
+            Assert.IsNull(RoundTrip<Queue<int>>(null));
+            Assert.IsEmpty(RoundTrip(new List<string>()));
+        }
+
+        private static T RoundTrip<T>(T value)
+        {
+            Writer writer = new(stackalloc byte[256]);
+            Serializer.Serialize(ref writer, in value);
+            T result = default;
+            Reader reader = new(writer.WrittenSpan);
+            Serializer.Deserialize(ref reader, ref result);
+            Assert.AreEqual(0, reader.Remaining);
+            return result;
+        }
     }
 }

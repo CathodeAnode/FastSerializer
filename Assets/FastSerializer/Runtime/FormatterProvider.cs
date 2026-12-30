@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using CathodeAnode.FastSerializer.Formatters;
 using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
@@ -76,7 +77,20 @@ namespace CathodeAnode.FastSerializer
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static IFormatter<T> Get<T>()
+        {
+            IFormatter<T>? result = Cache<T>.Value;
+            if (result is not null && Cache<T>.Version == s_version)
+            {
+                return result;
+            }
+
+            return GetSlow<T>();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static IFormatter<T> GetSlow<T>()
         {
             if (Cache<T>.Version != s_version)
             {

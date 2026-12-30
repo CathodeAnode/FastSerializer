@@ -1,5 +1,7 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace CathodeAnode.FastSerializer.Formatters
@@ -7,7 +9,10 @@ namespace CathodeAnode.FastSerializer.Formatters
     public readonly struct ListFormatter<TElement> : IFormatter<List<TElement>?>
         where TElement : unmanaged
     {
+        private const int BulkCopyThreshold = 32;
+
         /// <exception cref="FastSerializerException">The element count and list data do not fit in the remaining buffer.</exception>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public unsafe void Serialize(ref Writer writer, in List<TElement>? value)
         {
             if (value is null)
@@ -17,12 +22,41 @@ namespace CathodeAnode.FastSerializer.Formatters
             }
 
             int count = value.Count;
-            Span<byte> bytes = writer.ReserveBytes(sizeof(int) + (long)count * sizeof(TElement));
-            BitConverter.TryWriteBytes(bytes, count);
-            Span<byte> payload = bytes.Slice(sizeof(int));
+            long payloadBytes = (long)count * sizeof(TElement);
+            Span<byte> bytes = writer.ReserveBytes(sizeof(int) + payloadBytes);
 #if NET8_0_OR_GREATER
-            MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(value)).CopyTo(payload);
+            Unsafe.WriteUnaligned(ref MemoryMarshal.GetReference(bytes), count);
+            if (count > 0)
+            {
+                MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(value)).CopyTo(bytes.Slice(sizeof(int)));
+            }
 #else
+            Writer.WriteAt(bytes, 0, in count);
+            if (count <= 0)
+            {
+                return;
+            }
+
+            Span<byte> payload = bytes.Slice(sizeof(int));
+            if (count >= BulkCopyThreshold)
+            {
+                TElement[] rented = ArrayPool<TElement>.Shared.Rent(count);
+                try
+                {
+                    value.CopyTo(0, rented, 0, count);
+                    fixed (TElement* source = rented)
+                    fixed (byte* destination = payload)
+                    {
+                        Buffer.MemoryCopy(source, destination, payloadBytes, payloadBytes);
+                    }
+                }
+                finally
+                {
+                    ArrayPool<TElement>.Shared.Return(rented);
+                }
+                return;
+            }
+
             for (int i = 0; i < count; i++)
             {
                 TElement element = value[i];
@@ -34,6 +68,7 @@ namespace CathodeAnode.FastSerializer.Formatters
 
         /// <summary>Reuses the list and its capacity when possible. A count of -1 restores null.</summary>
         /// <exception cref="FastSerializerException">The count is below -1 or the input is incomplete.</exception>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public unsafe void Deserialize(ref Reader reader, ref List<TElement>? value)
         {
             int count = reader.ReadUnmanaged<int>();
@@ -48,17 +83,46 @@ namespace CathodeAnode.FastSerializer.Formatters
                 ThrowHelper.ThrowNegativeLength(count);
             }
 
-            ReadOnlySpan<byte> bytes = reader.ReadBytes((long)count * sizeof(TElement));
+            long payloadBytes = (long)count * sizeof(TElement);
+            ReadOnlySpan<byte> bytes = reader.ReadBytes(payloadBytes);
 
             value ??= new List<TElement>(count);
 #if NET8_0_OR_GREATER
             CollectionsMarshal.SetCount(value, count);
-            bytes.CopyTo(MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(value)));
+            if (count > 0)
+            {
+                bytes.CopyTo(MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(value)));
+            }
 #else
             value.Clear();
             if (value.Capacity < count)
             {
                 value.Capacity = count;
+            }
+
+            if (count <= 0)
+            {
+                return;
+            }
+
+            if (count >= BulkCopyThreshold)
+            {
+                TElement[] rented = ArrayPool<TElement>.Shared.Rent(count);
+                try
+                {
+                    fixed (byte* source = bytes)
+                    fixed (TElement* destination = rented)
+                    {
+                        Buffer.MemoryCopy(source, destination, payloadBytes, payloadBytes);
+                    }
+
+                    value.AddRange(new ArraySegment<TElement>(rented, 0, count));
+                }
+                finally
+                {
+                    ArrayPool<TElement>.Shared.Return(rented);
+                }
+                return;
             }
 
             for (int i = 0; i < count; i++)
@@ -102,7 +166,7 @@ namespace CathodeAnode.FastSerializer.Formatters
                 ThrowHelper.ThrowNegativeLength(count);
             }
 
-            value ??= new List<T>();
+            value ??= new List<T>(count);
             TFormatter formatter = default;
             int reused = Math.Min(count, value.Count);
             for (int i = 0; i < reused; i++)
@@ -115,6 +179,11 @@ namespace CathodeAnode.FastSerializer.Formatters
             if (value.Count > count)
             {
                 value.RemoveRange(count, value.Count - count);
+            }
+
+            if (value.Capacity < count)
+            {
+                value.Capacity = count;
             }
 
             for (int i = reused; i < count; i++)

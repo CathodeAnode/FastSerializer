@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace CathodeAnode.FastSerializer.Formatters
@@ -9,6 +10,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         where TValue : unmanaged
     {
         /// <exception cref="FastSerializerException">The count and data do not fit in the remaining buffer.</exception>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public unsafe void Serialize(ref Writer writer, in Dictionary<TKey, TValue>? value)
         {
             if (value is null)
@@ -20,17 +22,30 @@ namespace CathodeAnode.FastSerializer.Formatters
             int count = value.Count;
             int elementSize = sizeof(KeyValuePair<TKey, TValue>);
             Span<byte> bytes = writer.ReserveBytes(sizeof(int) + (long)count * elementSize);
-            BitConverter.TryWriteBytes(bytes, count);
+#if NET8_0_OR_GREATER
+            ref byte cursor = ref MemoryMarshal.GetReference(bytes);
+            Unsafe.WriteUnaligned(ref cursor, count);
+            cursor = ref Unsafe.Add(ref cursor, sizeof(int));
+            foreach (KeyValuePair<TKey, TValue> pair in value)
+            {
+                Unsafe.WriteUnaligned(ref cursor, pair);
+                cursor = ref Unsafe.Add(ref cursor, elementSize);
+            }
+#else
+            MemoryMarshal.Write(bytes, ref count);
             Span<byte> payload = bytes.Slice(sizeof(int));
             foreach (KeyValuePair<TKey, TValue> pair in value)
             {
-                new ReadOnlySpan<byte>(&pair, elementSize).CopyTo(payload);
+                KeyValuePair<TKey, TValue> copy = pair;
+                MemoryMarshal.Write(payload, ref copy);
                 payload = payload.Slice(elementSize);
             }
+#endif
         }
 
         /// <summary>Reuses the destination and its comparer, or creates a dictionary with the default comparer.</summary>
         /// <exception cref="FastSerializerException">The count is below -1, the input is incomplete or keys repeat.</exception>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public unsafe void Deserialize(ref Reader reader, ref Dictionary<TKey, TValue>? value)
         {
             int count = reader.ReadUnmanaged<int>();
@@ -58,6 +73,20 @@ namespace CathodeAnode.FastSerializer.Formatters
                 value.EnsureCapacity(count);
             }
 
+#if NET8_0_OR_GREATER
+            ref byte cursor = ref MemoryMarshal.GetReference(bytes);
+            for (int i = 0; i < count; i++)
+            {
+                KeyValuePair<TKey, TValue> pair = Unsafe.ReadUnaligned<KeyValuePair<TKey, TValue>>(ref cursor);
+                cursor = ref Unsafe.Add(ref cursor, elementSize);
+                ref TValue slot = ref CollectionsMarshal.GetValueRefOrAddDefault(value, pair.Key, out bool exists);
+                if (exists)
+                {
+                    ThrowHelper.ThrowMessage("The serialized dictionary contains duplicate keys.");
+                }
+                slot = pair.Value;
+            }
+#else
             for (int i = 0; i < count; i++)
             {
                 KeyValuePair<TKey, TValue> pair = MemoryMarshal.Read<KeyValuePair<TKey, TValue>>(bytes);
@@ -67,6 +96,7 @@ namespace CathodeAnode.FastSerializer.Formatters
                     ThrowHelper.ThrowMessage("The serialized dictionary contains duplicate keys.");
                 }
             }
+#endif
         }
     }
 
@@ -106,8 +136,16 @@ namespace CathodeAnode.FastSerializer.Formatters
                 ThrowHelper.ThrowNegativeLength(count);
             }
 
-            value ??= new Dictionary<TKey, TValue>();
-            value.Clear();
+            if (value is null)
+            {
+                value = new Dictionary<TKey, TValue>(count);
+            }
+            else
+            {
+                value.Clear();
+                value.EnsureCapacity(count);
+            }
+
             TKeyFormatter keys = default;
             TValueFormatter values = default;
             for (int i = 0; i < count; i++)

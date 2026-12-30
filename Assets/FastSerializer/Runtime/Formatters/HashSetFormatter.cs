@@ -35,8 +35,16 @@ namespace CathodeAnode.FastSerializer.Formatters
                 ThrowHelper.ThrowNegativeLength(count);
             }
 
-            value ??= new HashSet<T>();
-            value.Clear();
+            if (value is null)
+            {
+                value = new HashSet<T>(count);
+            }
+            else
+            {
+                value.Clear();
+                value.EnsureCapacity(count);
+            }
+
             TFormatter formatter = default;
             for (int i = 0; i < count; i++)
             {

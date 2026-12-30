@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace CathodeAnode.FastSerializer.Formatters
@@ -26,13 +27,25 @@ namespace CathodeAnode.FastSerializer.Formatters
 
             int elementSize = sizeof(TElement);
             Span<byte> bytes = writer.ReserveBytes(sizeof(int) + (long)count * elementSize);
-            BitConverter.TryWriteBytes(bytes, count);
+#if NET8_0_OR_GREATER
+            ref byte cursor = ref MemoryMarshal.GetReference(bytes);
+            Unsafe.WriteUnaligned(ref cursor, count);
+            cursor = ref Unsafe.Add(ref cursor, sizeof(int));
+            foreach (TElement element in value)
+            {
+                Unsafe.WriteUnaligned(ref cursor, element);
+                cursor = ref Unsafe.Add(ref cursor, elementSize);
+            }
+#else
+            MemoryMarshal.Write(bytes, ref count);
             Span<byte> payload = bytes.Slice(sizeof(int));
             foreach (TElement element in value)
             {
-                new ReadOnlySpan<byte>(&element, elementSize).CopyTo(payload);
+                TElement copy = element;
+                MemoryMarshal.Write(payload, ref copy);
                 payload = payload.Slice(elementSize);
             }
+#endif
         }
 
         /// <summary>Clears and refills the existing collection, or creates one if <paramref name="value"/> is <see langword="null"/>.</summary>
@@ -61,11 +74,20 @@ namespace CathodeAnode.FastSerializer.Formatters
                 value.Clear();
             }
 
+#if NET8_0_OR_GREATER
+            ref byte cursor = ref MemoryMarshal.GetReference(bytes);
+            for (int i = 0; i < count; i++)
+            {
+                value.Add(Unsafe.ReadUnaligned<TElement>(ref cursor));
+                cursor = ref Unsafe.Add(ref cursor, elementSize);
+            }
+#else
             for (int i = 0; i < count; i++)
             {
                 value.Add(MemoryMarshal.Read<TElement>(bytes));
                 bytes = bytes.Slice(elementSize);
             }
+#endif
         }
     }
 }

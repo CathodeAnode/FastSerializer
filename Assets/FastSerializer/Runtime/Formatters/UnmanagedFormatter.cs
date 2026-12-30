@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Unity.Collections;
 
 namespace CathodeAnode.FastSerializer.Formatters
@@ -6,11 +7,13 @@ namespace CathodeAnode.FastSerializer.Formatters
     public readonly struct UnmanagedFormatter<T> : IFormatter<T>
         where T : unmanaged
     {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Serialize(ref Writer writer, in T value)
         {
-            writer.WriteUnmanaged(value);
+            writer.WriteUnmanaged(in value);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Deserialize(ref Reader reader, ref T value)
         {
             value = reader.ReadUnmanaged<T>();

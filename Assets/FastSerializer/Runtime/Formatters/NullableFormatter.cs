@@ -1,4 +1,6 @@
 using System;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Unity.Collections;
 
 namespace CathodeAnode.FastSerializer.Formatters
@@ -7,20 +9,34 @@ namespace CathodeAnode.FastSerializer.Formatters
     public readonly struct NullableFormatter<T> : IFormatter<Nullable<T>>
         where T : unmanaged
     {
-        public void Serialize(ref Writer writer, in Nullable<T> value)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public unsafe void Serialize(ref Writer writer, in Nullable<T> value)
         {
-            bool hasValue = value.HasValue;
-            writer.WriteUnmanaged(hasValue);
-            if (!hasValue)
+            if (!value.HasValue)
+            {
+                writer.WriteUnmanaged(false);
                 return;
+            }
 
-            writer.WriteUnmanaged(value.GetValueOrDefault());
+            Span<byte> bytes = writer.ReserveBytes(1 + sizeof(T));
+            T item = value.GetValueOrDefault();
+#if NET8_0_OR_GREATER
+            ref byte destination = ref MemoryMarshal.GetReference(bytes);
+            destination = 1;
+            Unsafe.WriteUnaligned(ref Unsafe.Add(ref destination, 1), item);
+#else
+            fixed (byte* destination = bytes)
+            {
+                *destination = 1;
+                Buffer.MemoryCopy(&item, destination + 1, sizeof(T), sizeof(T));
+            }
+#endif
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Deserialize(ref Reader reader, ref Nullable<T> value)
         {
-            bool hasValue = reader.ReadUnmanaged<bool>();
-            if (!hasValue)
+            if (!reader.ReadUnmanaged<bool>())
             {
                 value = null;
                 return;
@@ -34,6 +50,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         where T : struct
         where TFormatter : struct, IFormatter<T>
     {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Serialize(ref Writer writer, in T? value)
         {
             writer.WriteUnmanaged(value.HasValue);
@@ -43,6 +60,7 @@ namespace CathodeAnode.FastSerializer.Formatters
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Deserialize(ref Reader reader, ref T? value)
         {
             if (!reader.ReadUnmanaged<bool>())

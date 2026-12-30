@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Unity.Collections;
 
@@ -12,6 +13,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         /// <exception cref="ArgumentNullException"><paramref name="value"/> is <see langword="null"/>.</exception>
         /// <exception cref="FastSerializerException">The element count and array data do not fit in the remaining buffer.</exception>
         [ExcludeFromBurstCompatTesting("Managed array")]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Serialize(ref Writer writer, in TElement[] value)
         {
             if (value is null)
@@ -23,16 +25,35 @@ namespace CathodeAnode.FastSerializer.Formatters
         }
 
         /// <exception cref="FastSerializerException">The element count and span data do not fit in the remaining buffer.</exception>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public unsafe void Serialize(ref Writer writer, ReadOnlySpan<TElement> value)
         {
-            Span<byte> bytes = writer.ReserveBytes(sizeof(int) + (long)value.Length * sizeof(TElement));
-            BitConverter.TryWriteBytes(bytes, value.Length);
-            Span<byte> payload = bytes.Slice(sizeof(int));
-            // Unity Burst cannot compile MemoryMarshal.AsBytes on this span.
-            fixed (TElement* source = value)
+            int count = value.Length;
+            long payloadBytes = (long)count * sizeof(TElement);
+            Span<byte> bytes = writer.ReserveBytes(sizeof(int) + payloadBytes);
+#if NET8_0_OR_GREATER
+            ref byte destination = ref MemoryMarshal.GetReference(bytes);
+            Unsafe.WriteUnaligned(ref destination, count);
+            if (count > 0)
             {
-                new ReadOnlySpan<byte>(source, payload.Length).CopyTo(payload);
+                fixed (TElement* source = value)
+                {
+                    Unsafe.CopyBlockUnaligned(ref Unsafe.Add(ref destination, sizeof(int)), ref *(byte*)source, (uint)payloadBytes);
+                }
             }
+#else
+            fixed (byte* destination = bytes)
+            {
+                Buffer.MemoryCopy(&count, destination, sizeof(int), sizeof(int));
+                if (count > 0)
+                {
+                    fixed (TElement* source = value)
+                    {
+                        Buffer.MemoryCopy(source, destination + sizeof(int), payloadBytes, payloadBytes);
+                    }
+                }
+            }
+#endif
         }
 
         /// <summary>Reuses the destination array only when its length exactly matches the serialized element count.</summary>
@@ -43,6 +64,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         /// </remarks>
         /// <exception cref="FastSerializerException">The element count is negative or the input is incomplete.</exception>
         [ExcludeFromBurstCompatTesting("Managed array")]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public unsafe void Deserialize(ref Reader reader, [AllowNull] ref TElement[] value)
         {
             int count = reader.ReadUnmanaged<int>();
@@ -51,14 +73,22 @@ namespace CathodeAnode.FastSerializer.Formatters
                 ThrowHelper.ThrowNegativeLength(count);
             }
 
-            ReadOnlySpan<byte> bytes = reader.ReadBytes((long)count * sizeof(TElement));
+            long payloadBytes = (long)count * sizeof(TElement);
+            ReadOnlySpan<byte> bytes = reader.ReadBytes(payloadBytes);
 
             if (value is null || value.Length != count)
             {
                 value = count == 0 ? Array.Empty<TElement>() : new TElement[count];
             }
 
-            bytes.CopyTo(MemoryMarshal.AsBytes(value.AsSpan()));
+            if (count > 0)
+            {
+                fixed (byte* source = bytes)
+                fixed (TElement* destination = value)
+                {
+                    Buffer.MemoryCopy(source, destination, payloadBytes, payloadBytes);
+                }
+            }
         }
     }
 

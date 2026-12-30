@@ -4,6 +4,7 @@ using CathodeAnode.FastSerializer.Formatters;
 using NUnit.Framework;
 using Unity.Burst;
 using Unity.Collections;
+using Unity.Collections.LowLevel.Unsafe;
 using Unity.Jobs;
 
 namespace CathodeAnode.FastSerializer.Tests
@@ -80,16 +81,10 @@ namespace CathodeAnode.FastSerializer.Tests
             [ReadOnly] public NativeList<int> Source;
             public NativeList<int> Destination;
 
-            [BurstDiscard]
-            private static void MarkManaged(ref bool compiled)
-            {
-                compiled = false;
-            }
-
             public void Execute()
             {
                 bool compiled = true;
-                MarkManaged(ref compiled);
+                SerializerAssert.MarkManaged(ref compiled);
 
                 GeneratedSnapshot source = new()
                 {
@@ -122,7 +117,6 @@ namespace CathodeAnode.FastSerializer.Tests
         [Test]
         public void JobOnlyCopiesSelectedMembers()
         {
-            // Two coordinates, a one-byte fixed string, one list element and a nullable int.
             using NativeArray<byte> buffer = new(6 * sizeof(int) + 2, Allocator.TempJob);
             using NativeReference<JobResult> result = new(Allocator.TempJob);
             using NativeList<int> source = new(Allocator.TempJob);
@@ -196,41 +190,15 @@ namespace CathodeAnode.FastSerializer.Tests
         }
 
         [Test]
-        public unsafe void BlitsEligibleStructInOneShot()
+        public void BlitAndPackedStructRespectAllowBlit()
         {
-            GeneratedBlittable source = new() { Id = 99, Active = true };
-            Writer writer = new(stackalloc byte[32]);
-            GeneratedBlittable.Serialize(ref writer, in source);
+            GeneratedBlittable blitSource = new() { Id = 99, Active = true };
+            Assert.AreEqual(UnsafeUtility.SizeOf<GeneratedBlittable>(), SerializerAssert.Write<GeneratedBlittable.Formatter, GeneratedBlittable>(blitSource, 32).Length);
+            SerializerAssert.RoundTrip<GeneratedBlittable.Formatter, GeneratedBlittable>(blitSource);
 
-            // Includes struct padding when blitted directly.
-            Assert.AreEqual(sizeof(GeneratedBlittable), writer.WrittenCount);
-
-            GeneratedBlittable destination = default;
-            Reader reader = new(writer.WrittenSpan);
-            GeneratedBlittable.Deserialize(ref reader, ref destination);
-
-            Assert.AreEqual(source.Id, destination.Id);
-            Assert.AreEqual(source.Active, destination.Active);
-            Assert.AreEqual(0, reader.Remaining);
-        }
-
-        [Test]
-        public void AllowBlitFalsePacksFieldsWithoutPadding()
-        {
-            GeneratedPackedStruct source = new() { Id = 99, Active = true };
-            Writer writer = new(stackalloc byte[32]);
-            GeneratedPackedStruct.Serialize(ref writer, in source);
-
-            // Packed int + bool = 5 bytes (no alignment padding).
-            Assert.AreEqual(sizeof(int) + sizeof(bool), writer.WrittenCount);
-
-            GeneratedPackedStruct destination = default;
-            Reader reader = new(writer.WrittenSpan);
-            GeneratedPackedStruct.Deserialize(ref reader, ref destination);
-
-            Assert.AreEqual(source.Id, destination.Id);
-            Assert.AreEqual(source.Active, destination.Active);
-            Assert.AreEqual(0, reader.Remaining);
+            GeneratedPackedStruct packedSource = new() { Id = 99, Active = true };
+            Assert.AreEqual(sizeof(int) + sizeof(bool), SerializerAssert.Write<GeneratedPackedStruct.Formatter, GeneratedPackedStruct>(packedSource, 32).Length);
+            SerializerAssert.RoundTrip<GeneratedPackedStruct.Formatter, GeneratedPackedStruct>(packedSource);
         }
 
         [Test]
@@ -238,19 +206,17 @@ namespace CathodeAnode.FastSerializer.Tests
         {
             const string Text = "Hello";
             GeneratedMixedStrings source = new() { Utf8Text = Text, Utf16Text = Text };
-            Writer writer = new(stackalloc byte[64]);
-            GeneratedMixedStrings.Serialize(ref writer, source);
+            byte[] bytes = SerializerAssert.Write<GeneratedMixedStrings.Formatter, GeneratedMixedStrings>(source, 64);
 
             // 1 (not null) + 4 + 5 (UTF-8) + 4 + 10 (UTF-16) = 24 bytes.
-            Assert.AreEqual(1 + sizeof(int) + 5 + sizeof(int) + 10, writer.WrittenCount);
-
-            GeneratedMixedStrings destination = null;
-            Reader reader = new(writer.WrittenSpan);
-            GeneratedMixedStrings.Deserialize(ref reader, ref destination);
-
-            Assert.AreEqual(Text, destination.Utf8Text);
-            Assert.AreEqual(Text, destination.Utf16Text);
-            Assert.AreEqual(0, reader.Remaining);
+            Assert.AreEqual(1 + sizeof(int) + 5 + sizeof(int) + 10, bytes.Length);
+            SerializerAssert.RoundTrip<GeneratedMixedStrings.Formatter, GeneratedMixedStrings>(
+                source,
+                equal: (e, a) =>
+                {
+                    Assert.AreEqual(e.Utf8Text, a.Utf8Text);
+                    Assert.AreEqual(e.Utf16Text, a.Utf16Text);
+                });
         }
     }
 }

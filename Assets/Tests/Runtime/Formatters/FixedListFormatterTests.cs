@@ -22,19 +22,17 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             AssertFixed<FixedList4096Bytes<int>, int>();
         }
 
-        private static void AssertFixed<TList, T>() where TList : unmanaged, INativeList<T> where T : unmanaged
-        {
-            Assert.IsInstanceOf<FixedListFormatter<TList, T>>(FormatterProvider.Get<TList>());
-            TestHelper.ConvertEqual(default(TList));
-        }
-
         [TestCase("")]
         [TestCase("Québec 🚀")]
         [TestCase("12345678901234567890")]
         [TestCase("123456789012345678901234567é")]
-        public void RoundTripsUtf8(string text)
+        public void Contract(string text)
         {
-            TestHelper.ConvertEqual<FixedListFormatter<FixedString32Bytes, byte>, FixedString32Bytes>(new FixedString32Bytes(text));
+            FixedString32Bytes value = new(text);
+            FixedString32Bytes dirty = new("original");
+            SerializerAssert.RoundTripFramed<FixedListFormatter<FixedString32Bytes, byte>, FixedString32Bytes>(value, dirty);
+            SerializerAssert.AtomicShortWrite<FixedListFormatter<FixedString32Bytes, byte>, FixedString32Bytes>(value);
+            SerializerAssert.AtomicTruncatedRead<FixedListFormatter<FixedString32Bytes, byte>, FixedString32Bytes>(value, dirty);
         }
 
         [TestCase(-1)]
@@ -43,21 +41,9 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         {
             byte[] source = new byte[sizeof(int) + Math.Max(0, length)];
             BitConverter.GetBytes(length).CopyTo(source, 0);
-            FastSerializerException error = AssertRejected(source);
+            FastSerializerException error = Rejects(source);
             StringAssert.Contains(length.ToString(), error.Message);
             StringAssert.Contains(FixedString32Bytes.UTF8MaxLengthInBytes.ToString(), error.Message);
-        }
-
-        [Test]
-        public void TruncatedLengthLeavesDestinationUnchanged()
-        {
-            FixedString32Bytes value = new("original");
-            Assert.Throws<FastSerializerException>(() =>
-            {
-                Reader reader = new(new byte[sizeof(int) - 1]);
-                new FixedListFormatter<FixedString32Bytes, byte>().Deserialize(ref reader, ref value);
-            });
-            Assert.AreEqual("original", value.ToString());
         }
 
         [Test]
@@ -65,40 +51,25 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         {
             byte[] source = new byte[sizeof(int) + 2];
             BitConverter.GetBytes(5).CopyTo(source, 0);
-            FastSerializerException error = AssertRejected(source);
+            FastSerializerException error = Rejects(source);
             StringAssert.Contains("5 bytes", error.Message);
             StringAssert.Contains("2 remain", error.Message);
         }
 
-        [Test]
-        public void TruncatedPayloadDoesNotGrowDestination()
+        private static void AssertFixed<TList, T>()
+            where TList : unmanaged, INativeList<T>
+            where T : unmanaged
         {
-            AssertRejected(BitConverter.GetBytes(FixedString32Bytes.UTF8MaxLengthInBytes));
+            Assert.IsInstanceOf<FixedListFormatter<TList, T>>(FormatterProvider.Get<TList>());
+            SerializerAssert.RoundTrip(default(TList));
         }
 
-        [Test]
-        public void ShortOutputLeavesBufferUnchanged()
+        private static FastSerializerException Rejects(byte[] source)
         {
-            FixedString32Bytes value = new("é");
-            byte[] buffer = { 1, 2, 3, 4, 5 };
-            Assert.Throws<FastSerializerException>(() =>
-            {
-                Writer writer = new(buffer);
-                new FixedListFormatter<FixedString32Bytes, byte>().Serialize(ref writer, value);
-            });
-            CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 4, 5 }, buffer);
-        }
-
-        private static FastSerializerException AssertRejected(byte[] source)
-        {
-            FixedString32Bytes value = new("original");
-            FastSerializerException error = Assert.Throws<FastSerializerException>(() =>
-            {
-                Reader reader = new(source);
-                new FixedListFormatter<FixedString32Bytes, byte>().Deserialize(ref reader, ref value);
-            });
-            Assert.AreEqual("original", value.ToString());
-            return error;
+            return SerializerAssert.RejectsRead<FixedListFormatter<FixedString32Bytes, byte>, FixedString32Bytes>(
+                source,
+                new FixedString32Bytes("original"),
+                actual => Assert.AreEqual("original", actual.ToString()));
         }
     }
 }

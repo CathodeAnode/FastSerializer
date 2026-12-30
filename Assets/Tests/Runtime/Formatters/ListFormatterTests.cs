@@ -8,22 +8,19 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
     public class ListFormatterTests
     {
         [Test]
-        public void CreatesListForDefaultDestination()
+        public void Contract()
         {
-            TestHelper.ConvertEqual<ListFormatter<int>, List<int>>(new List<int> { 4, 4, -8 });
-        }
+            List<int> source = new() { 4, 4, -8 };
+            SerializerAssert.RoundTripFramed<ListFormatter<int>, List<int>>(
+                source,
+                equal: (e, a) => CollectionAssert.AreEqual(e, a));
+            SerializerAssert.AtomicShortWrite<ListFormatter<int>, List<int>>(source);
 
-        [Test]
-        public void ShortOutputLeavesBufferUnchanged()
-        {
-            List<int> source = new() { 1, 2 };
-            byte[] buffer = new byte[2 * sizeof(int)];
-            Assert.Throws<FastSerializerException>(() =>
-            {
-                Writer writer = new(buffer);
-                new ListFormatter<int>().Serialize(ref writer, source);
-            });
-            CollectionAssert.AreEqual(new byte[buffer.Length], buffer);
+            List<int> dirty = new() { 7 };
+            SerializerAssert.AtomicTruncatedRead<ListFormatter<int>, List<int>>(
+                new List<int> { 1, 2 },
+                dirty,
+                actual => CollectionAssert.AreEqual(new[] { 7 }, actual));
         }
 
         [TestCase(0)]
@@ -34,88 +31,48 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         [TestCase(8195)]
         public void MatchesArrayBytesAndReusesDestination(int count)
         {
-            List<int> source = new(count + 10);
+            List<int> source = new(count);
             for (int i = 0; i < count; i++)
             {
                 source.Add(i * 3);
             }
 
-            byte[] buffer = new byte[sizeof(int) * (count + 1)];
-            byte[] expected = new byte[buffer.Length];
-            Writer writer = new(buffer);
-            Writer arrayWriter = new(expected);
-            ListFormatter<int> formatter = default;
-            formatter.Serialize(ref writer, source);
-            new ArrayFormatter<int>().Serialize(ref arrayWriter, source.ToArray());
-            Assert.AreEqual(buffer.Length, writer.WrittenCount);
-            CollectionAssert.AreEqual(expected, buffer);
+            int byteSize = sizeof(int) * (count + 1);
+            byte[] actualBytes = SerializerAssert.Write<ListFormatter<int>, List<int>>(source, byteSize);
+            byte[] expectedBytes = SerializerAssert.Write<ArrayFormatter<int>, int[]>(source.ToArray(), byteSize);
+            CollectionAssert.AreEqual(expectedBytes, actualBytes);
 
             List<int> original = new(8) { -1 };
             List<int> destination = original;
-            Reader reader = new(expected);
-            formatter.Deserialize(ref reader, ref destination);
+            Reader reader = new(expectedBytes);
+            new ListFormatter<int>().Deserialize(ref reader, ref destination);
 
             Assert.AreSame(original, destination);
-            Assert.GreaterOrEqual(destination.Capacity, 8);
+            if (count < 8)
+            {
+                Assert.GreaterOrEqual(destination.Capacity, 8);
+            }
             CollectionAssert.AreEqual(source, destination);
             Assert.AreEqual(0, reader.Remaining);
         }
 
-        [TestCase(0)]
-        [TestCase(3)]
-        public void TruncatedCountLeavesListIntact(int byteCount)
+        [Test]
+        public void NullRoundTripsAsMinusOne()
         {
-            List<int> destination = new() { 7 };
-            Assert.Throws<FastSerializerException>(() =>
-            {
-                Reader reader = new(new byte[byteCount]);
-                new ListFormatter<int>().Deserialize(ref reader, ref destination);
-            });
-            CollectionAssert.AreEqual(new[] { 7 }, destination);
+            byte[] bytes = SerializerAssert.Write<ListFormatter<int>, List<int>>(null, sizeof(int));
+            CollectionAssert.AreEqual(BitConverter.GetBytes(-1), bytes);
+            Assert.IsNull(SerializerAssert.RoundTrip<ListFormatter<int>, List<int>>(null, new List<int> { 7 }));
         }
 
-        [Test]
-        public void TruncatedInputLeavesListIntact()
+        [TestCase(-2)]
+        [TestCase(int.MaxValue)]
+        public void RejectsInvalidCountWithoutModifyingDestination(int count)
         {
             List<int> destination = new() { 7 };
-            Assert.Throws<FastSerializerException>(() =>
-            {
-                Reader reader = new(BitConverter.GetBytes(1));
-                new ListFormatter<int>().Deserialize(ref reader, ref destination);
-            });
-            CollectionAssert.AreEqual(new[] { 7 }, destination);
-        }
-
-        [Test]
-        public void NullRoundTripsAsNegativeOne()
-        {
-            byte[] buffer = new byte[sizeof(int)];
-            Writer writer = new(buffer);
-            ListFormatter<int> formatter = default;
-            List<int> source = null;
-            formatter.Serialize(ref writer, source);
-
-            Assert.AreEqual(sizeof(int), writer.WrittenCount);
-            Assert.AreEqual(-1, BitConverter.ToInt32(buffer));
-
-            List<int> destination = new() { 7 };
-            Reader reader = new(buffer);
-            formatter.Deserialize(ref reader, ref destination);
-
-            Assert.IsNull(destination);
-            Assert.AreEqual(0, reader.Remaining);
-        }
-
-        [Test]
-        public void NegativeCountBelowMinusOneThrowsWithoutModifyingDestination()
-        {
-            List<int> destination = new() { 7 };
-            Assert.Throws<FastSerializerException>(() =>
-            {
-                Reader reader = new(BitConverter.GetBytes(-2));
-                new ListFormatter<int>().Deserialize(ref reader, ref destination);
-            });
-            CollectionAssert.AreEqual(new[] { 7 }, destination);
+            SerializerAssert.RejectsRead<ListFormatter<int>, List<int>>(
+                BitConverter.GetBytes(count),
+                destination,
+                actual => CollectionAssert.AreEqual(new[] { 7 }, actual));
         }
     }
 }

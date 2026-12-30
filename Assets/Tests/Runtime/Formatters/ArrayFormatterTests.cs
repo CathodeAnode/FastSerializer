@@ -10,60 +10,41 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
     public class ArrayFormatterTests
     {
         [Test]
-        public void RoundTripsArraysIntoDefaultDestinations()
+        public void Contract()
         {
-            TestHelper.ConvertEqual<ArrayFormatter<int>, int[]>(Array.Empty<int>());
-            TestHelper.ConvertEqual<ArrayFormatter<TestPoint>, TestPoint[]>(
-                new[] { new TestPoint { X = 1, Y = -2 }, new TestPoint { X = 7, Y = 42 } });
-        }
+            SerializerAssert.RoundTrip<ArrayFormatter<int>, int[]>(
+                Array.Empty<int>(),
+                equal: (e, a) => CollectionAssert.AreEqual(e, a));
+            SerializerAssert.RoundTrip<ArrayFormatter<TestPoint>, TestPoint[]>(
+                new[] { new TestPoint { X = 1, Y = -2 }, new TestPoint { X = 7, Y = 42 } },
+                equal: (e, a) => CollectionAssert.AreEqual(e, a));
+            SerializerAssert.RoundTripFramed<ArrayFormatter<int>, int[]>(
+                new[] { 42, -7 },
+                Array.Empty<int>(),
+                (e, a) => CollectionAssert.AreEqual(e, a));
 
-        [Test]
-        public void RoundTripsAtOddOffsetAndLeavesNextValueUnread()
-        {
-            ArrayFormatter<int> formatter = default;
-            Writer writer = new(stackalloc byte[2 + 3 * sizeof(int)]);
-            writer.WriteUnmanaged((byte)1);
-            formatter.Serialize(ref writer, new[] { 42, -7 });
-            writer.WriteUnmanaged((byte)9);
-
-            Reader reader = new(writer.WrittenSpan);
-            int[] destination = Array.Empty<int>();
-            Assert.AreEqual(1, reader.ReadUnmanaged<byte>());
-            formatter.Deserialize(ref reader, ref destination);
-            CollectionAssert.AreEqual(new[] { 42, -7 }, destination);
-            Assert.AreEqual(9, reader.ReadUnmanaged<byte>());
-            Assert.AreEqual(0, reader.Remaining);
-        }
-
-        [Test]
-        public void RejectsOverflowBeforeWritingCount()
-        {
-            long first = 42;
-            ReadOnlySpan<long> source = MemoryMarshal.CreateReadOnlySpan(ref first, 536_870_913);
-            byte[] buffer = new byte[sizeof(int) + sizeof(long)];
-            Writer writer = new(buffer);
-            try
-            {
-                new ArrayFormatter<long>().Serialize(ref writer, source);
-                Assert.Fail("The byte count must not wrap to eight.");
-            }
-            catch (FastSerializerException)
-            {
-                Assert.AreEqual(0, writer.WrittenCount);
-                CollectionAssert.AreEqual(new byte[buffer.Length], buffer);
-            }
+            int[] source = { 1, 2 };
+            long[] original = { 42, 7 };
+            SerializerAssert.AtomicShortWrite<ArrayFormatter<int>, int[]>(source);
+            SerializerAssert.AtomicTruncatedRead<ArrayFormatter<long>, long[]>(
+                new long[] { 10, 20 },
+                original,
+                actual =>
+                {
+                    Assert.AreSame(original, actual);
+                    CollectionAssert.AreEqual(new long[] { 42, 7 }, actual);
+                });
         }
 
         [Test]
         public void ReadsNativeArraySpanIntoManagedArray()
         {
             using NativeArray<int> source = new(new[] { 4, -5 }, Allocator.Temp);
-            int[] destination = Array.Empty<int>();
+            Writer writer = new(stackalloc byte[3 * sizeof(int)]);
             ArrayFormatter<int> formatter = default;
-            Span<byte> buffer = stackalloc byte[3 * sizeof(int)];
-            Writer writer = new(buffer);
             formatter.Serialize(ref writer, source.AsReadOnlySpan());
 
+            int[] destination = Array.Empty<int>();
             Reader reader = new(writer.WrittenSpan);
             formatter.Deserialize(ref reader, ref destination);
 
@@ -72,32 +53,31 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         }
 
         [Test]
-        public void RejectsNullArraysAndCollectionsBeforeWritingCount()
+        public void RejectsOverflowAndNullBeforeWriting()
         {
-            AssertRejectsNull(new ArrayFormatter<int>());
-            AssertRejectsNull(new CollectionFormatter<List<int>, int>());
-        }
+            byte[] buffer = new byte[sizeof(int) + sizeof(long)];
+            SerializerAssert.Throws<FastSerializerException>(
+                buffer,
+                (ref Writer w) =>
+                {
+                    long first = 42;
+                    ReadOnlySpan<long> huge = MemoryMarshal.CreateReadOnlySpan(ref first, 536_870_913);
+                    new ArrayFormatter<long>().Serialize(ref w, huge);
+                });
 
-        private static void AssertRejectsNull<T>(IFormatter<T> formatter) where T : class
-        {
-            byte[] buffer = { 1, 2, 3, 4 };
-            ArgumentNullException error = Assert.Throws<ArgumentNullException>(() =>
-            {
-                Writer writer = new(buffer);
-                formatter.Serialize(ref writer, null!);
-            });
-            Assert.AreEqual("value", error.ParamName);
-            CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 4 }, buffer);
+            SerializerAssert.Throws<ArgumentNullException>(
+                new byte[] { 1, 2, 3, 4 },
+                (ref Writer w) => new ArrayFormatter<int>().Serialize(ref w, null),
+                "value");
         }
 
         [TestCase(0)]
         [TestCase(3)]
         [TestCase(8)]
-        public void ReadsListIntoArrayAndLeavesNextValueUnread(int destinationLength)
+        public void ReadsListIntoArrayAndReusesMatchingLength(int destinationLength)
         {
             List<short> source = new() { 1, -2, 1 };
-            Span<byte> buffer = stackalloc byte[sizeof(int) + 3 * sizeof(short) + 1];
-            Writer writer = new(buffer);
+            Writer writer = new(stackalloc byte[sizeof(int) + 3 * sizeof(short) + 1]);
             new ListFormatter<short>().Serialize(ref writer, source);
             writer.WriteUnmanaged((byte)42);
 
@@ -113,19 +93,18 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         }
 
         [TestCase(-1)]
-        [TestCase(1)]
-        [TestCase(536_870_912)] // Multiplying by sizeof(long) would wrap to zero in 32 bits.
+        [TestCase(536_870_912)]
         public void RejectsInvalidPayloadBeforeReplacingDestination(int count)
         {
             long[] original = { 42, 7 };
-            long[] destination = original;
-            Assert.Throws<FastSerializerException>(() =>
-            {
-                Reader reader = new(BitConverter.GetBytes(count));
-                new ArrayFormatter<long>().Deserialize(ref reader, ref destination);
-            });
-            Assert.AreSame(original, destination);
-            CollectionAssert.AreEqual(new long[] { 42, 7 }, destination);
+            SerializerAssert.RejectsRead<ArrayFormatter<long>, long[]>(
+                BitConverter.GetBytes(count),
+                original,
+                actual =>
+                {
+                    Assert.AreSame(original, actual);
+                    CollectionAssert.AreEqual(new long[] { 42, 7 }, actual);
+                });
         }
 
         [Test]
@@ -133,40 +112,11 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         {
             Reader reader = new(new byte[sizeof(int) - 1]);
             int[] destination = null;
-            try
-            {
-                new ArrayFormatter<int>().Deserialize(ref reader, ref destination);
-                Assert.Fail("Expected an incomplete count to be rejected.");
-            }
-            catch (FastSerializerException)
-            {
-                Assert.AreEqual(0, reader.Consumed);
-                Assert.IsNull(destination);
-            }
-        }
-
-        [TestCase(0)]
-        [TestCase(1)]
-        public void RejectsShortOutputBeforeWritingCount(int count)
-        {
-            byte[] buffer = new byte[sizeof(int) * (count + 1)];
-            buffer.AsSpan().Fill(0xFF);
-            byte[] expected = (byte[])buffer.Clone();
-            expected[0] = 42;
-            int[] source = new int[count];
-            Writer writer = new(buffer);
-            writer.WriteUnmanaged((byte)42);
-            try
-            {
-                new ArrayFormatter<int>().Serialize(ref writer, source);
-                Assert.Fail("A partial array must not be written.");
-            }
-            catch (FastSerializerException)
-            {
-                Assert.AreEqual(1, writer.WrittenCount);
-            }
-
-            CollectionAssert.AreEqual(expected, buffer);
+            SerializerAssert.Throws<FastSerializerException>(
+                ref reader,
+                (ref Reader r) => new ArrayFormatter<int>().Deserialize(ref r, ref destination));
+            Assert.AreEqual(0, reader.Consumed);
+            Assert.IsNull(destination);
         }
     }
 }

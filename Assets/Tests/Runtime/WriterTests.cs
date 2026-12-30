@@ -25,16 +25,12 @@ namespace CathodeAnode.FastSerializer.Tests
         public void NegativeReservationRejectsCountWithoutAdvancing()
         {
             Writer writer = new(stackalloc byte[4]);
-            try
-            {
-                writer.ReserveBytes(-1);
-                Assert.Fail("Expected a negative byte count to be rejected.");
-            }
-            catch (ArgumentOutOfRangeException error)
-            {
-                Assert.AreEqual("count", error.ParamName);
-                Assert.AreEqual(0, writer.WrittenCount);
-            }
+            ArgumentOutOfRangeException error = SerializerAssert.Throws<ArgumentOutOfRangeException>(
+                ref writer,
+                (ref Writer w) => w.ReserveBytes(-1));
+
+            Assert.AreEqual("count", error.ParamName);
+            Assert.AreEqual(0, writer.WrittenCount);
         }
 
         [TestCase(4L)]
@@ -44,27 +40,21 @@ namespace CathodeAnode.FastSerializer.Tests
             byte[] buffer = { 0, 2, 3, 4 };
             Writer writer = new(buffer);
             writer.WriteUnmanaged((byte)1);
-            try
-            {
-                writer.ReserveBytes(count);
-                Assert.Fail("Expected the reservation to exceed the remaining space.");
-            }
-            catch (FastSerializerException error)
-            {
-                StringAssert.Contains($"{count} bytes", error.Message);
-                StringAssert.Contains("3 remain", error.Message);
-                Assert.AreEqual(1, writer.WrittenCount);
-                CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 4 }, buffer);
-            }
+            FastSerializerException error = SerializerAssert.Throws<FastSerializerException>(
+                ref writer,
+                (ref Writer w) => w.ReserveBytes(count));
+
+            StringAssert.Contains($"{count} bytes", error.Message);
+            StringAssert.Contains("3 remain", error.Message);
+            Assert.AreEqual(1, writer.WrittenCount);
+            CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 4 }, buffer);
         }
 
         [Test]
         public void WriteBytesAndUnmanagedAdvancesPosition()
         {
             const int Value = -100;
-            Span<byte> buffer = stackalloc byte[8];
-            Writer writer = new(buffer);
-
+            Writer writer = new(stackalloc byte[8]);
             writer.WriteUnmanaged((byte)42);
             writer.WriteUnmanaged(Value);
             writer.WriteBytes(new byte[] { 1, 2 });
@@ -81,7 +71,6 @@ namespace CathodeAnode.FastSerializer.Tests
         {
             Writer writer = new(Span<byte>.Empty);
             writer.WriteBytes(ReadOnlySpan<byte>.Empty);
-
             Assert.AreEqual(0, writer.WrittenCount);
             Assert.AreEqual(0, writer.Remaining);
             Assert.IsTrue(writer.WrittenSpan.IsEmpty);
@@ -90,21 +79,17 @@ namespace CathodeAnode.FastSerializer.Tests
         [Test]
         public void WritePastCapacityThrowsWithoutAdvancing()
         {
-            byte[] buffer = new byte[] { 0xAA, 0xBB };
+            byte[] buffer = { 0xAA, 0xBB };
             Writer writer = new(buffer);
             writer.WriteBytes(new byte[] { 1 });
 
-            try
-            {
-                writer.WriteBytes(new byte[] { 2, 3 });
-                Assert.Fail("Expected the write to exceed the remaining space.");
-            }
-            catch (FastSerializerException)
-            {
-                Assert.AreEqual(1, writer.WrittenCount);
-                Assert.AreEqual(1, writer.Remaining);
-                CollectionAssert.AreEqual(new byte[] { 1, 0xBB }, buffer);
-            }
+            SerializerAssert.Throws<FastSerializerException>(
+                ref writer,
+                (ref Writer w) => w.WriteBytes(new byte[] { 2, 3 }));
+
+            Assert.AreEqual(1, writer.WrittenCount);
+            Assert.AreEqual(1, writer.Remaining);
+            CollectionAssert.AreEqual(new byte[] { 1, 0xBB }, buffer);
         }
     }
 }

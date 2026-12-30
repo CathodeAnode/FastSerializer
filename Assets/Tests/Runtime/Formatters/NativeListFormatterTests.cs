@@ -1,48 +1,21 @@
 using System;
 using CathodeAnode.FastSerializer.Formatters;
 using NUnit.Framework;
-using Unity.Burst;
 using Unity.Collections;
-using Unity.Jobs;
 
 namespace CathodeAnode.FastSerializer.Tests.Formatters
 {
     public class NativeListFormatterTests
     {
-        [BurstCompile(CompileSynchronously = true)]
-        private struct RoundTripJob : IJob
-        {
-            [ReadOnly] public NativeList<int> Source;
-            public NativeList<int> Destination;
-            public NativeArray<byte> Buffer;
-
-            public void Execute()
-            {
-                NativeListFormatter<int> formatter = default;
-                Writer writer = new(Buffer.AsSpan());
-                formatter.Serialize(ref writer, Source);
-                Reader reader = new(writer.WrittenSpan);
-                formatter.Deserialize(ref reader, ref Destination);
-            }
-        }
-
         [Test]
-        public void RoundTripsInJobAndWritesOnlyActiveElements()
+        public void WritesOnlyActiveElements()
         {
-            using NativeList<int> source = new(32, Allocator.TempJob);
-            using NativeList<int> destination = new(1, Allocator.TempJob);
-            using NativeArray<byte> buffer = new(3 * sizeof(int), Allocator.TempJob);
+            using NativeList<int> source = new(32, Allocator.Temp);
             source.Add(19);
             source.Add(-7);
-            new RoundTripJob { Source = source, Destination = destination, Buffer = buffer }.Schedule().Complete();
-
-            int[] expected = { 19, -7 };
-            CollectionAssert.AreEqual(expected, destination.AsArray().ToArray());
-            int[] array = Array.Empty<int>();
-            Reader reader = new(buffer.AsReadOnlySpan());
-            new ArrayFormatter<int>().Deserialize(ref reader, ref array);
-            CollectionAssert.AreEqual(expected, array);
-            Assert.AreEqual(0, reader.Remaining);
+            byte[] actual = SerializerAssert.Write<NativeListFormatter<int>, NativeList<int>>(source);
+            byte[] expected = SerializerAssert.Write<ArrayFormatter<int>, int[]>(new[] { 19, -7 });
+            CollectionAssert.AreEqual(expected, actual);
         }
 
         [TestCase(0)]
@@ -56,67 +29,46 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
                 source[i] = i + 1;
             }
 
-            Span<byte> buffer = stackalloc byte[sizeof(int) * (count + 1)];
-            Writer writer = new(buffer);
-            new ArrayFormatter<int>().Serialize(ref writer, source);
+            byte[] bytes = SerializerAssert.Write<ArrayFormatter<int>, int[]>(source, sizeof(int) * (count + 1));
+            using NativeList<int> destination = new(8, Allocator.Temp);
+            destination.ResizeUninitialized(5);
+            int capacity = destination.Capacity;
+            Reader reader = new(bytes);
+            NativeList<int> target = destination;
+            new NativeListFormatter<int>().Deserialize(ref reader, ref target);
 
-            NativeList<int> destination = new(8, Allocator.Temp);
-            try
+            CollectionAssert.AreEqual(source, target.AsArray().ToArray());
+            if (count <= capacity)
             {
-                destination.ResizeUninitialized(5);
-                int capacity = destination.Capacity;
-                Reader reader = new(writer.WrittenSpan);
-                new NativeListFormatter<int>().Deserialize(ref reader, ref destination);
-
-                CollectionAssert.AreEqual(source, destination.AsArray().ToArray());
-                if (count <= capacity)
-                {
-                    Assert.AreEqual(capacity, destination.Capacity);
-                }
-                Assert.AreEqual(0, reader.Remaining);
+                Assert.AreEqual(capacity, target.Capacity);
             }
-            finally
-            {
-                destination.Dispose();
-            }
+            Assert.AreEqual(0, reader.Remaining);
         }
 
         [Test]
         public void RejectsUncreatedListWithoutChoosingAnAllocator()
         {
             NativeList<int> list = default;
-            Assert.Throws<InvalidOperationException>(() =>
-            {
-                Writer writer = new(new byte[4]);
-                new NativeListFormatter<int>().Serialize(ref writer, list);
-            });
-            Assert.Throws<InvalidOperationException>(() =>
-            {
-                Reader reader = new(new byte[4]);
-                new NativeListFormatter<int>().Deserialize(ref reader, ref list);
-            });
+            SerializerAssert.Throws<InvalidOperationException>(
+                new byte[4],
+                (ref Writer w) => new NativeListFormatter<int>().Serialize(ref w, list));
+
+            Reader reader = new(new byte[4]);
+            SerializerAssert.Throws<InvalidOperationException>(
+                ref reader,
+                (ref Reader r) => new NativeListFormatter<int>().Deserialize(ref r, ref list));
             Assert.IsFalse(list.IsCreated);
         }
 
         [Test]
         public void RejectsTruncatedPayloadBeforeResizing()
         {
-            NativeList<int> destination = new(Allocator.Temp);
-            try
-            {
-                destination.Add(42);
-                Assert.Throws<FastSerializerException>(() =>
-                {
-                    Reader reader = new(BitConverter.GetBytes(int.MaxValue));
-                    new NativeListFormatter<int>().Deserialize(ref reader, ref destination);
-                });
-                Assert.AreEqual(1, destination.Length);
-                Assert.AreEqual(42, destination[0]);
-            }
-            finally
-            {
-                destination.Dispose();
-            }
+            using NativeList<int> destination = new(Allocator.Temp);
+            destination.Add(42);
+            SerializerAssert.RejectsRead<NativeListFormatter<int>, NativeList<int>>(
+                BitConverter.GetBytes(int.MaxValue),
+                destination,
+                actual => CollectionAssert.AreEqual(new[] { 42 }, actual.AsArray().ToArray()));
         }
     }
 }

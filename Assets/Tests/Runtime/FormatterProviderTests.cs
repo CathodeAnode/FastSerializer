@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using CathodeAnode.FastSerializer.Formatters;
 using NUnit.Framework;
@@ -8,46 +9,24 @@ namespace CathodeAnode.FastSerializer.Tests
 {
     public class FormatterProviderTests
     {
-        private struct ManagedElement
-        {
-            public string Text;
-        }
-
-        private struct NativeOwner
-        {
-            public NativeArray<int> Data;
-        }
-
+        private struct ManagedElement { public string Text { get; set; } }
+        private struct NativeOwner { public NativeArray<int> Data { get; set; } }
+        private struct Score { public int Value; }
+        private struct CustomValue { public string Text; }
         private sealed class Box<T> { }
-
-        private struct Score
-        {
-            public int Value;
-        }
 
         private readonly struct ScoreFormatter : IFormatter<Score>
         {
             public void Serialize(ref Writer writer, in Score value) => writer.WriteUnmanaged((byte)value.Value);
-
             public void Deserialize(ref Reader reader, ref Score value) => value.Value = reader.ReadUnmanaged<byte>();
-        }
-
-        private struct CustomValue
-        {
-            public string Text;
         }
 
         private sealed class OffsetFormatter : IFormatter<CustomValue>
         {
             private readonly int _offset;
-
             public OffsetFormatter(int offset) => _offset = offset;
-
-            public void Serialize(ref Writer writer, in CustomValue value) =>
-                writer.WriteUnmanaged(value.Text.Length + _offset);
-
-            public void Deserialize(ref Reader reader, ref CustomValue value) =>
-                value.Text = new string('x', reader.ReadUnmanaged<int>() - _offset);
+            public void Serialize(ref Writer writer, in CustomValue value) => writer.WriteUnmanaged(value.Text.Length + _offset);
+            public void Deserialize(ref Reader reader, ref CustomValue value) => value.Text = new string('x', reader.ReadUnmanaged<int>() - _offset);
         }
 
         private readonly struct BoxFormatter<T> : IFormatter<Box<T>> where T : unmanaged
@@ -69,33 +48,37 @@ namespace CathodeAnode.FastSerializer.Tests
             Assert.IsInstanceOf<Utf8StringFormatter>(FormatterProvider.Get<string>());
             Assert.IsInstanceOf<FixedListFormatter<FixedString32Bytes, byte>>(FormatterProvider.Get<FixedString32Bytes>());
             Assert.IsInstanceOf<NativeListFormatter<int>>(FormatterProvider.Get<NativeList<int>>());
+            Assert.IsInstanceOf<NativeListFormatter<byte>>(FormatterProvider.Get<NativeList<byte>>());
             Assert.IsInstanceOf<ListFormatter<int>>(FormatterProvider.Get<List<int>>());
             Assert.IsInstanceOf<ArrayFormatter<int>>(FormatterProvider.Get<int[]>());
             Assert.IsInstanceOf<NullableFormatter<int>>(FormatterProvider.Get<int?>());
             Assert.IsInstanceOf<DictionaryFormatter<int, byte>>(FormatterProvider.Get<Dictionary<int, byte>>());
+            Assert.IsInstanceOf<NativeArrayFormatter<int>>(FormatterProvider.Get<NativeArray<int>>());
+            Assert.IsInstanceOf<NativeSliceFormatter<int, UnmanagedFormatter<int>>>(FormatterProvider.Get<NativeSlice<int>>());
+            Assert.IsInstanceOf<NativeQueueFormatter<int, UnmanagedFormatter<int>>>(FormatterProvider.Get<NativeQueue<int>>());
+            Assert.IsInstanceOf<NativeReferenceFormatter<int, UnmanagedFormatter<int>>>(FormatterProvider.Get<NativeReference<int>>());
+            Assert.IsInstanceOf<NativeHashSetFormatter<int, UnmanagedFormatter<int>>>(FormatterProvider.Get<NativeHashSet<int>>());
+            Assert.IsInstanceOf<NativeParallelHashSetFormatter<int, UnmanagedFormatter<int>>>(FormatterProvider.Get<NativeParallelHashSet<int>>());
+            Assert.IsInstanceOf<NativeHashMapFormatter<int, long, UnmanagedFormatter<int>, UnmanagedFormatter<long>>>(FormatterProvider.Get<NativeHashMap<int, long>>());
+            Assert.IsInstanceOf<NativeParallelHashMapFormatter<int, long, UnmanagedFormatter<int>, UnmanagedFormatter<long>>>(FormatterProvider.Get<NativeParallelHashMap<int, long>>());
+            Assert.IsInstanceOf<NativeBitArrayFormatter>(FormatterProvider.Get<NativeBitArray>());
             Assert.AreSame(FormatterProvider.Get<int>(), FormatterProvider.Get<int>());
         }
 
         [Test]
-        public void RejectsUnsupportedBulkCopies()
+        public void RejectsUnsupportedTypes()
         {
             Assert.Throws<FormatterNotRegisteredException>(() => FormatterProvider.Get<ManagedElement[]>());
             Assert.Throws<FormatterNotRegisteredException>(() => FormatterProvider.Get<ManagedElement?>());
             Assert.Throws<FormatterNotRegisteredException>(() => FormatterProvider.Get<Dictionary<int, ManagedElement>>());
             Assert.Throws<FormatterNotRegisteredException>(() => FormatterProvider.Get<int[,]>());
-            Assert.Throws<FormatterNotRegisteredException>(() => FormatterProvider.Get<System.Array>());
+            Assert.Throws<FormatterNotRegisteredException>(() => FormatterProvider.Get<Array>());
             Assert.Throws<FormatterNotRegisteredException>(() => FormatterProvider.Get<INativeList<byte>>());
             Assert.Throws<FormatterNotRegisteredException>(() => FormatterProvider.Get<NativeParallelMultiHashMap<int, int>>());
             Assert.Throws<FormatterNotRegisteredException>(() => FormatterProvider.Get<NativeOwner>());
             Assert.Throws<FormatterNotRegisteredException>(() => FormatterProvider.Get<NativeOwner[]>());
             Assert.Throws<FormatterNotRegisteredException>(() => FormatterProvider.Get<List<NativeArray<int>>>());
             Assert.Throws<FormatterNotRegisteredException>(() => FormatterProvider.Get<NativeList<NativeList<int>>>());
-        }
-
-        [Test]
-        public void AllocatedListsAreNeverTreatedAsFixedStorage()
-        {
-            Assert.IsInstanceOf<NativeListFormatter<byte>>(FormatterProvider.Get<NativeList<byte>>());
             Assert.Throws<FormatterNotRegisteredException>(() => FormatterProvider.Get<NativeText>());
             Assert.Throws<FormatterNotRegisteredException>(() => FormatterProvider.Get<UnsafeText>());
             Assert.Throws<FormatterNotRegisteredException>(() => FormatterProvider.Get<UnsafeList<int>>());
@@ -124,12 +107,14 @@ namespace CathodeAnode.FastSerializer.Tests
         {
             Assert.Throws<FormatterNotRegisteredException>(() => FormatterProvider.Get<List<CustomValue>>());
             FormatterProvider.Register(new OffsetFormatter(10));
+
             List<CustomValue> items = new() { new CustomValue { Text = "xxx" } };
             Writer writer = new(stackalloc byte[8]);
             Serializer.Serialize(ref writer, items);
             Reader reader = new(writer.WrittenSpan);
             Assert.AreEqual(1, reader.ReadUnmanaged<int>());
             Assert.AreEqual(13, reader.ReadUnmanaged<int>());
+            Assert.AreEqual(0, reader.Remaining);
         }
 
         [Test]

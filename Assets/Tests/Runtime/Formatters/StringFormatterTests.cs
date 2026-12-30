@@ -5,103 +5,26 @@ using NUnit.Framework;
 
 namespace CathodeAnode.FastSerializer.Tests.Formatters
 {
-    public class StringFormatterTests
+    [TestFixture(typeof(Utf8StringFormatter))]
+    [TestFixture(typeof(Utf16StringFormatter))]
+    public class StringFormatterTests<TFormatter>
+        where TFormatter : struct, IFormatter<string>
     {
         [TestCase(null)]
         [TestCase("")]
         [TestCase("hello")]
         [TestCase("Québec 🚀")]
         [TestCase("a\0b")]
-        public void RoundTripsStrings(string value)
+        public void Contract(string value)
         {
-            TestHelper.ConvertEqual<Utf8StringFormatter, string>(value);
-            TestHelper.ConvertEqual<Utf16StringFormatter, string>(value);
-        }
+            string actual = SerializerAssert.RoundTripFramed<TFormatter, string>(value, "original");
+            if (value != null && value.Length == 0)
+            {
+                Assert.AreSame(string.Empty, actual);
+            }
 
-        [Test]
-        public void Utf8StringFormatterEncodesUtf8ByteCountAndPayload()
-        {
-            const string Source = "Québec 🚀";
-            byte[] expected = Encoding.UTF8.GetBytes(Source);
-
-            Span<byte> buffer = stackalloc byte[sizeof(int) + expected.Length];
-            Writer writer = new(buffer);
-            new Utf8StringFormatter().Serialize(ref writer, Source);
-
-            Assert.AreEqual(sizeof(int) + expected.Length, writer.WrittenCount);
-            Assert.AreEqual(expected.Length, BitConverter.ToInt32(writer.WrittenSpan));
-            CollectionAssert.AreEqual(expected, writer.WrittenSpan.Slice(sizeof(int)).ToArray());
-        }
-
-        [Test]
-        public void Utf16StringFormatterEncodesCharLengthAndPayload()
-        {
-            const string Source = "Québec 🚀";
-            int expectedBytes = Source.Length * sizeof(char);
-
-            Span<byte> buffer = stackalloc byte[sizeof(int) + expectedBytes];
-            Writer writer = new(buffer);
-            new Utf16StringFormatter().Serialize(ref writer, Source);
-
-            Assert.AreEqual(sizeof(int) + expectedBytes, writer.WrittenCount);
-            Assert.AreEqual(Source.Length, BitConverter.ToInt32(writer.WrittenSpan));
-        }
-
-        [Test]
-        public void NullStringWritesMinusOneAndOverwritesDestination()
-        {
-            Span<byte> buffer = stackalloc byte[sizeof(int)];
-            Writer writer = new(buffer);
-            Utf8StringFormatter formatter = default;
-            formatter.Serialize(ref writer, null);
-
-            Assert.AreEqual(sizeof(int), writer.WrittenCount);
-            Assert.AreEqual(-1, BitConverter.ToInt32(writer.WrittenSpan));
-
-            string destination = "original";
-            Reader reader = new(writer.WrittenSpan);
-            formatter.Deserialize(ref reader, ref destination);
-
-            Assert.IsNull(destination);
-            Assert.AreEqual(0, reader.Remaining);
-        }
-
-        [Test]
-        public void EmptyStringReturnsStringEmptyAndOverwritesDestination()
-        {
-            Span<byte> buffer = stackalloc byte[sizeof(int)];
-            Writer writer = new(buffer);
-            Utf8StringFormatter formatter = default;
-            formatter.Serialize(ref writer, string.Empty);
-
-            Assert.AreEqual(sizeof(int), writer.WrittenCount);
-            Assert.AreEqual(0, BitConverter.ToInt32(writer.WrittenSpan));
-
-            string destination = "original";
-            Reader reader = new(writer.WrittenSpan);
-            formatter.Deserialize(ref reader, ref destination);
-
-            Assert.AreSame(string.Empty, destination);
-            Assert.AreEqual(0, reader.Remaining);
-        }
-
-        [Test]
-        public void LeavesNextValueUnread()
-        {
-            const string Source = "test";
-            Span<byte> buffer = stackalloc byte[sizeof(int) + Encoding.UTF8.GetByteCount(Source) + 1];
-            Writer writer = new(buffer);
-            Utf8StringFormatter formatter = default;
-            formatter.Serialize(ref writer, Source);
-            writer.WriteUnmanaged((byte)42);
-
-            string destination = null;
-            Reader reader = new(writer.WrittenSpan);
-            formatter.Deserialize(ref reader, ref destination);
-
-            Assert.AreEqual(Source, destination);
-            Assert.AreEqual(42, reader.ReadUnmanaged<byte>());
-            Assert.AreEqual(0, reader.Remaining);
+            SerializerAssert.AtomicShortWrite<TFormatter, string>(value);
+            SerializerAssert.AtomicTruncatedRead<TFormatter, string>(value, "original");
         }
 
         [TestCase(-2)]
@@ -109,44 +32,40 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         [TestCase(int.MaxValue)]
         public void RejectsInvalidLength(int length)
         {
-            AssertRejected(BitConverter.GetBytes(length));
+            SerializerAssert.RejectsRead<TFormatter, string>(BitConverter.GetBytes(length), "original");
         }
 
         [Test]
-        public void RejectsTruncatedHeader()
+        public void NullWritesMinusOne()
         {
-            AssertRejected(new byte[3]);
+            CollectionAssert.AreEqual(BitConverter.GetBytes(-1), SerializerAssert.Write<TFormatter, string>(null, sizeof(int)));
+        }
+    }
+
+    public class StringWireFormatTests
+    {
+        private const string Sample = "Québec 🚀";
+
+        [Test]
+        public void Utf8EncodesByteCountAndPayload()
+        {
+            byte[] expected = Encoding.UTF8.GetBytes(Sample);
+            byte[] actual = SerializerAssert.Write<Utf8StringFormatter, string>(Sample);
+
+            Assert.AreEqual(sizeof(int) + expected.Length, actual.Length);
+            Assert.AreEqual(expected.Length, BitConverter.ToInt32(actual, 0));
+            CollectionAssert.AreEqual(expected, actual.AsSpan(sizeof(int)).ToArray());
         }
 
         [Test]
-        public void RejectsTruncatedPayload()
+        public void Utf16EncodesCharCountAndPayload()
         {
-            byte[] source = new byte[sizeof(int) + 4];
-            BitConverter.GetBytes(5).CopyTo(source, 0);
-            AssertRejected(source);
-        }
+            byte[] expected = Encoding.Unicode.GetBytes(Sample);
+            byte[] actual = SerializerAssert.Write<Utf16StringFormatter, string>(Sample);
 
-        [Test]
-        public void ShortOutputLeavesBufferUnchanged()
-        {
-            byte[] buffer = { 1, 2, 3, 4, 5, 6 };
-            Assert.Throws<FastSerializerException>(() =>
-            {
-                Writer writer = new(buffer);
-                new Utf8StringFormatter().Serialize(ref writer, "abc");
-            });
-            CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 4, 5, 6 }, buffer);
-        }
-
-        private static void AssertRejected(byte[] source)
-        {
-            string value = "original";
-            Assert.Throws<FastSerializerException>(() =>
-            {
-                Reader reader = new(source);
-                new Utf8StringFormatter().Deserialize(ref reader, ref value);
-            });
-            Assert.AreEqual("original", value);
+            Assert.AreEqual(sizeof(int) + expected.Length, actual.Length);
+            Assert.AreEqual(Sample.Length, BitConverter.ToInt32(actual, 0));
+            CollectionAssert.AreEqual(expected, actual.AsSpan(sizeof(int)).ToArray());
         }
     }
 }

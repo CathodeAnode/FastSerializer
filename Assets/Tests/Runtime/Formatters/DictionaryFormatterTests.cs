@@ -20,59 +20,55 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             Dictionary<int, long> destination = new() { [7] = 8 };
             Dictionary<int, long> original = destination;
             Reader reader = new(writer.WrittenSpan);
+
             formatter.Deserialize(ref reader, ref destination);
             Assert.AreSame(original, destination);
             CollectionAssert.AreEquivalent(source, destination);
+
             formatter.Deserialize(ref reader, ref destination);
             Assert.AreSame(original, destination);
             Assert.IsEmpty(destination);
+
             formatter.Deserialize(ref reader, ref destination);
             Assert.IsNull(destination);
             Assert.AreEqual(0, reader.Remaining);
         }
 
         [Test]
-        public void ShortOutputLeavesBufferUnchanged()
+        public void EnforcesAtomicity()
         {
             Dictionary<int, int> source = new() { [1] = 2 };
-            byte[] buffer = new byte[2 * sizeof(int)];
-            Assert.Throws<FastSerializerException>(() =>
-            {
-                Writer writer = new(buffer);
-                new DictionaryFormatter<int, int>().Serialize(ref writer, source);
-            });
-            CollectionAssert.AreEqual(new byte[buffer.Length], buffer);
+            Dictionary<int, int> dirty = new() { [1] = 42 };
+
+            SerializerAssert.AtomicShortWrite<DictionaryFormatter<int, int>, Dictionary<int, int>>(source);
+            SerializerAssert.AtomicTruncatedRead<DictionaryFormatter<int, int>, Dictionary<int, int>>(
+                source,
+                dirty,
+                actual => Assert.AreEqual(42, actual[1]));
         }
 
         [TestCase(-2)]
-        [TestCase(1)]
         [TestCase(int.MaxValue)]
         public void RejectsInvalidPayloadBeforeClearing(int count)
         {
             Dictionary<int, int> destination = new() { [1] = 42 };
-            Assert.Throws<FastSerializerException>(() =>
-            {
-                Reader reader = new(BitConverter.GetBytes(count));
-                new DictionaryFormatter<int, int>().Deserialize(ref reader, ref destination);
-            });
-            Assert.AreEqual(42, destination[1]);
+            SerializerAssert.RejectsRead<DictionaryFormatter<int, int>, Dictionary<int, int>>(
+                BitConverter.GetBytes(count),
+                destination,
+                actual => Assert.AreEqual(42, actual[1]));
         }
 
         [Test]
         public void RejectsDuplicateKeys()
         {
-            byte[] bytes = new byte[32];
-            Writer writer = new(bytes);
+            Writer writer = new(stackalloc byte[32]);
             writer.WriteUnmanaged(2);
             writer.WriteUnmanaged(new KeyValuePair<int, int>(1, 2));
             writer.WriteUnmanaged(new KeyValuePair<int, int>(1, 3));
 
-            Assert.Throws<FastSerializerException>(() =>
-            {
-                Dictionary<int, int> destination = null;
-                Reader reader = new(bytes);
-                new DictionaryFormatter<int, int>().Deserialize(ref reader, ref destination);
-            });
+            SerializerAssert.RejectsRead<DictionaryFormatter<int, int>, Dictionary<int, int>>(
+                writer.WrittenSpan,
+                null);
         }
     }
 }

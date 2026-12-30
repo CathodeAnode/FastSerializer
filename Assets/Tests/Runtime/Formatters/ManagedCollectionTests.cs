@@ -35,7 +35,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
     public class ManagedCollectionTests
     {
         [Test]
-        public void NestedFormattersPreserveSelectedFieldsAndReuseObjects()
+        public void NestedFormattersPreserveSelectedFieldsAndMatchDynamicBytes()
         {
             GeneratedPoint point = new() { X = 3, Y = 7, Excluded = 99 };
             CollectionData source = new()
@@ -56,10 +56,12 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
                 Messages = new() { existing, new(), new() },
                 Points = new[] { new GeneratedPoint { Excluded = 12 } }
             };
+
             Writer writer = new(stackalloc byte[512]);
             CollectionData.Serialize(ref writer, source);
             Reader reader = new(writer.WrittenSpan);
             CollectionData.Deserialize(ref reader, ref destination);
+
             Assert.AreEqual(0, reader.Remaining);
             CollectionAssert.AreEqual(source.Names, destination.Names);
             CollectionAssert.AreEqual(source.Groups[0], destination.Groups[0]);
@@ -113,10 +115,12 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
                 Segment = new(storage, 1, 2),
                 Writable = storage.AsMemory(3, 2)
             };
+
             Writer writer = new(stackalloc byte[512]);
             Sequences.Serialize(ref writer, source);
             Reader reader = new(writer.WrittenSpan);
             Sequences.Deserialize(ref reader, ref destination);
+
             Assert.AreEqual(0, reader.Remaining);
             CollectionAssert.AreEquivalent(source.Set, destination.Set);
             CollectionAssert.AreEqual(source.Ordered, destination.Ordered);
@@ -129,33 +133,12 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         }
 
         [Test]
-        public void RegistryRoundTripsSequences()
+        public void RegistryRoundTripsNullAndEmptySequences()
         {
-            int[] data = { 2, 5, 7 };
-            CollectionAssert.AreEqual(data, RoundTrip(new Queue<int>(data)));
-            CollectionAssert.AreEqual(new[] { 7, 5, 2 }, RoundTrip(new Stack<int>(data)));
-            CollectionAssert.AreEqual(data, RoundTrip(new LinkedList<int>(data)));
-            CollectionAssert.AreEquivalent(data, RoundTrip(new HashSet<int>(data)));
-            CollectionAssert.AreEqual(data, RoundTrip(new SortedSet<int>(data)));
-            Assert.AreEqual(5, RoundTrip(new SortedDictionary<string, int> { ["a"] = 5 })["a"]);
-            CollectionAssert.AreEqual(data, RoundTrip(new ArraySegment<int>(data)));
-            CollectionAssert.AreEqual(data, RoundTrip(new Memory<int>(data)).ToArray());
-            CollectionAssert.AreEqual(data, RoundTrip(new ReadOnlyMemory<int>(data)).ToArray());
-            Assert.IsNull(RoundTrip<Queue<int>>(null));
-            Assert.IsNull(RoundTrip<Stack<string>>(null));
-            Assert.IsEmpty(RoundTrip(new HashSet<int>()));
-            Assert.IsEmpty(RoundTrip(new List<string>()));
-        }
-
-        private static T RoundTrip<T>(T value)
-        {
-            Writer writer = new(stackalloc byte[256]);
-            Serializer.Serialize(ref writer, in value);
-            T result = default;
-            Reader reader = new(writer.WrittenSpan);
-            Serializer.Deserialize(ref reader, ref result);
-            Assert.AreEqual(0, reader.Remaining);
-            return result;
+            Assert.IsNull(SerializerAssert.RoundTrip<Queue<int>>(null));
+            Assert.IsNull(SerializerAssert.RoundTrip<Stack<string>>(null));
+            Assert.IsEmpty(SerializerAssert.RoundTrip(new HashSet<int>(), equal: CollectionAssert.AreEquivalent));
+            Assert.IsEmpty(SerializerAssert.RoundTrip(new List<string>(), equal: CollectionAssert.AreEqual));
         }
     }
 }

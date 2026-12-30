@@ -8,21 +8,31 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
     public class CollectionFormatterTests
     {
         [Test]
-        public void RoundTripsCollectionIntoDefaultDestination()
+        public void RoundTripsAndReusesMutableCollection()
         {
-            TestHelper.ConvertEqual<CollectionFormatter<List<int>, int>, List<int>>(new List<int> { 4, 4, -8 });
+            List<int> source = new() { 4, 4, -8 };
+            SerializerAssert.RoundTrip<CollectionFormatter<List<int>, int>, List<int>>(
+                source,
+                equal: (e, a) => CollectionAssert.AreEqual(e, a));
+
+            byte[] bytes = SerializerAssert.Write<ArrayFormatter<int>, int[]>(new[] { 5, 9 });
+            LinkedList<int> original = new(new[] { 99 });
+            LinkedList<int> destination = original;
+            Reader reader = new(bytes);
+            new CollectionFormatter<LinkedList<int>, int>().Deserialize(ref reader, ref destination);
+
+            Assert.AreSame(original, destination);
+            CollectionAssert.AreEqual(new[] { 5, 9 }, destination);
+            Assert.AreEqual(0, reader.Remaining);
         }
 
         [Test]
         public void ReadsLinkedListIntoArray()
         {
             LinkedList<int> source = new(new[] { 2, 2, -4 });
-            Span<byte> buffer = stackalloc byte[4 * sizeof(int)];
-            Writer writer = new(buffer);
-            new CollectionFormatter<LinkedList<int>, int>().Serialize(ref writer, source);
-
+            byte[] bytes = SerializerAssert.Write<CollectionFormatter<LinkedList<int>, int>, LinkedList<int>>(source);
             int[] destination = Array.Empty<int>();
-            Reader reader = new(writer.WrittenSpan);
+            Reader reader = new(bytes);
             new ArrayFormatter<int>().Deserialize(ref reader, ref destination);
 
             CollectionAssert.AreEqual(source, destination);
@@ -30,48 +40,34 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         }
 
         [Test]
-        public void ReusesMutableCollectionAndReplacesContents()
-        {
-            Span<byte> buffer = stackalloc byte[16];
-            Writer writer = new(buffer);
-            new ArrayFormatter<int>().Serialize(ref writer, new[] { 5, 9 });
-
-            LinkedList<int> original = new(new[] { 99 });
-            LinkedList<int> destination = original;
-            Reader reader = new(writer.WrittenSpan);
-            new CollectionFormatter<LinkedList<int>, int>().Deserialize(ref reader, ref destination);
-
-            Assert.AreSame(original, destination);
-            CollectionAssert.AreEqual(new[] { 5, 9 }, destination);
-        }
-
-        [Test]
-        public void ShortOutputLeavesBufferUnchanged()
+        public void EnforcesAtomicityAndRejectsNull()
         {
             LinkedList<int> source = new(new[] { 1, 2 });
-            byte[] buffer = new byte[2 * sizeof(int)];
-            Assert.Throws<FastSerializerException>(() =>
-            {
-                Writer writer = new(buffer);
-                new CollectionFormatter<LinkedList<int>, int>().Serialize(ref writer, source);
-            });
-            CollectionAssert.AreEqual(new byte[buffer.Length], buffer);
+            SerializerAssert.AtomicShortWrite<CollectionFormatter<LinkedList<int>, int>, LinkedList<int>>(source);
+
+            List<int> dirty = new() { 42 };
+            SerializerAssert.AtomicTruncatedRead<CollectionFormatter<List<int>, int>, List<int>>(
+                new List<int> { 1, 2 },
+                dirty,
+                actual => CollectionAssert.AreEqual(new[] { 42 }, actual));
+
+            SerializerAssert.Throws<ArgumentNullException>(
+                new byte[] { 1, 2, 3, 4 },
+                (ref Writer w) => new CollectionFormatter<List<int>, int>().Serialize(ref w, null),
+                "value");
         }
 
         [TestCase(-1)]
-        [TestCase(2)]
         [TestCase(int.MaxValue)]
-        public void RejectsInvalidOrTruncatedPayloadBeforeClearingDestination(int count)
+        public void RejectsInvalidCountBeforeClearingDestination(int count)
         {
             byte[] buffer = new byte[sizeof(int) * 2];
             BitConverter.GetBytes(count).CopyTo(buffer, 0);
             List<int> destination = new() { 42 };
-            Assert.Throws<FastSerializerException>(() =>
-            {
-                Reader reader = new(buffer);
-                new CollectionFormatter<List<int>, int>().Deserialize(ref reader, ref destination);
-            });
-            CollectionAssert.AreEqual(new[] { 42 }, destination);
+            SerializerAssert.RejectsRead<CollectionFormatter<List<int>, int>, List<int>>(
+                buffer,
+                destination,
+                actual => CollectionAssert.AreEqual(new[] { 42 }, actual));
         }
     }
 }

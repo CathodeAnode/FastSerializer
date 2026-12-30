@@ -11,6 +11,7 @@ using Unity.Collections;
 [assembly: BuiltInFormatter(typeof(Array), typeof(ArrayFormatter<,>), typeof(ArrayFormatter<>))]
 
 [assembly: BuiltInFormatter(typeof(List<>), typeof(ListFormatter<,>), typeof(ListFormatter<>))]
+[assembly: BuiltInFormatter(typeof(Dictionary<,>), typeof(DictionaryFormatter<,,,>), typeof(DictionaryFormatter<,>))]
 
 namespace CathodeAnode.FastSerializer
 {

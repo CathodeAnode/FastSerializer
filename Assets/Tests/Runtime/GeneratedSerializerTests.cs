@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CathodeAnode.FastSerializer.Formatters;
 using NUnit.Framework;
 using Unity.Burst;
 using Unity.Collections;
@@ -27,6 +28,29 @@ namespace CathodeAnode.FastSerializer.Tests
         public List<int> Scores { get; set; }
         public Dictionary<int, int> Values;
         public int? Optional;
+    }
+
+    [FastSerializable]
+    internal partial struct GeneratedBlittable
+    {
+        public int Id;
+        public bool Active;
+    }
+
+    [FastSerializable(AllowBlit = false)]
+    internal partial struct GeneratedPackedStruct
+    {
+        public int Id;
+        public bool Active;
+    }
+
+    [FastSerializable]
+    internal partial class GeneratedMixedStrings
+    {
+        public string Utf8Text;
+
+        [FastFormatter(typeof(Utf16StringFormatter))]
+        public string Utf16Text;
     }
 
     [FastSerializable]
@@ -168,6 +192,64 @@ namespace CathodeAnode.FastSerializer.Tests
             GeneratedMessage.Deserialize(ref reader, ref destination);
             Assert.AreEqual("new", destination.Text);
             Assert.IsNull(destination.Optional);
+            Assert.AreEqual(0, reader.Remaining);
+        }
+
+        [Test]
+        public unsafe void BlitsEligibleStructInOneShot()
+        {
+            GeneratedBlittable source = new() { Id = 99, Active = true };
+            Writer writer = new(stackalloc byte[32]);
+            GeneratedBlittable.Serialize(ref writer, in source);
+
+            // Includes struct padding when blitted directly.
+            Assert.AreEqual(sizeof(GeneratedBlittable), writer.WrittenCount);
+
+            GeneratedBlittable destination = default;
+            Reader reader = new(writer.WrittenSpan);
+            GeneratedBlittable.Deserialize(ref reader, ref destination);
+
+            Assert.AreEqual(source.Id, destination.Id);
+            Assert.AreEqual(source.Active, destination.Active);
+            Assert.AreEqual(0, reader.Remaining);
+        }
+
+        [Test]
+        public void AllowBlitFalsePacksFieldsWithoutPadding()
+        {
+            GeneratedPackedStruct source = new() { Id = 99, Active = true };
+            Writer writer = new(stackalloc byte[32]);
+            GeneratedPackedStruct.Serialize(ref writer, in source);
+
+            // Packed int + bool = 5 bytes (no alignment padding).
+            Assert.AreEqual(sizeof(int) + sizeof(bool), writer.WrittenCount);
+
+            GeneratedPackedStruct destination = default;
+            Reader reader = new(writer.WrittenSpan);
+            GeneratedPackedStruct.Deserialize(ref reader, ref destination);
+
+            Assert.AreEqual(source.Id, destination.Id);
+            Assert.AreEqual(source.Active, destination.Active);
+            Assert.AreEqual(0, reader.Remaining);
+        }
+
+        [Test]
+        public void SupportsPerMemberCustomFormatterAttribute()
+        {
+            const string Text = "Hello";
+            GeneratedMixedStrings source = new() { Utf8Text = Text, Utf16Text = Text };
+            Writer writer = new(stackalloc byte[64]);
+            GeneratedMixedStrings.Serialize(ref writer, source);
+
+            // 1 (not null) + 4 + 5 (UTF-8) + 4 + 10 (UTF-16) = 24 bytes.
+            Assert.AreEqual(1 + sizeof(int) + 5 + sizeof(int) + 10, writer.WrittenCount);
+
+            GeneratedMixedStrings destination = null;
+            Reader reader = new(writer.WrittenSpan);
+            GeneratedMixedStrings.Deserialize(ref reader, ref destination);
+
+            Assert.AreEqual(Text, destination.Utf8Text);
+            Assert.AreEqual(Text, destination.Utf16Text);
             Assert.AreEqual(0, reader.Remaining);
         }
     }

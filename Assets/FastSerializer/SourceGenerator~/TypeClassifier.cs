@@ -2,15 +2,18 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace CathodeAnode.FastSerializer.Generator
 {
     internal sealed class TypeClassifier
     {
+        internal const string CustomFormatterAttributeName = "CathodeAnode.FastSerializer.FastFormatterAttribute";
         private const string Formatters = "global::CathodeAnode.FastSerializer.Formatters";
         private const string NativeContainer = "Unity.Collections.LowLevel.Unsafe.NativeContainerAttribute";
         private readonly INamedTypeSymbol? _nativeList;
         private readonly INamedTypeSymbol? _nativeDisposable;
+        private readonly INamedTypeSymbol? _formatterInterface;
         private readonly Dictionary<INamedTypeSymbol, (string Formatter, string? Bulk)> _builtIns =
             new(SymbolEqualityComparer.Default);
 
@@ -18,6 +21,7 @@ namespace CathodeAnode.FastSerializer.Generator
         {
             _nativeList = compilation.GetTypeByMetadataName("Unity.Collections.INativeList`1");
             _nativeDisposable = compilation.GetTypeByMetadataName("Unity.Collections.INativeDisposable");
+            _formatterInterface = compilation.GetTypeByMetadataName("CathodeAnode.FastSerializer.IFormatter`1");
             INamedTypeSymbol? registration = compilation.GetTypeByMetadataName("CathodeAnode.FastSerializer.BuiltInFormatterAttribute");
             if (registration is null)
             {
@@ -48,6 +52,164 @@ namespace CathodeAnode.FastSerializer.Generator
 
             string? formatter = GetFormatterType(type, out _);
             return formatter is null ? null : $"default({formatter})";
+        }
+
+        public bool TryGetCustomFormatter(ISymbol member, ITypeSymbol memberType, out string? receiver, out string? invalidFormatterName)
+        {
+            receiver = null;
+            invalidFormatterName = null;
+
+            AttributeData? attribute = member.GetAttributes()
+                .FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == CustomFormatterAttributeName);
+            if (attribute is null)
+            {
+                return false;
+            }
+
+            if (attribute.ConstructorArguments.Length != 1 ||
+                attribute.ConstructorArguments[0].Value is not INamedTypeSymbol formatterSymbol)
+            {
+                invalidFormatterName = attribute.ConstructorArguments.Length == 1
+                    ? attribute.ConstructorArguments[0].ToCSharpString()
+                    : "null";
+                return true;
+            }
+
+            if (_formatterInterface is null ||
+                !formatterSymbol.IsValueType ||
+                formatterSymbol.IsAbstract ||
+                formatterSymbol.IsUnboundGenericType ||
+                formatterSymbol.TypeArguments.Any(a => a.TypeKind == TypeKind.TypeParameter) ||
+                !formatterSymbol.AllInterfaces.Any(i =>
+                    SymbolEqualityComparer.Default.Equals(i.OriginalDefinition, _formatterInterface) &&
+                    SymbolEqualityComparer.Default.Equals(i.TypeArguments[0], memberType)))
+            {
+                invalidFormatterName = formatterSymbol.ToDisplayString();
+                return true;
+            }
+
+            receiver = $"default({FullName(formatterSymbol)})";
+            return true;
+        }
+
+        public bool CanBlitStruct(INamedTypeSymbol type)
+        {
+            return CanBlitStruct(type, new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default));
+        }
+
+        private bool CanBlitStruct(INamedTypeSymbol type, HashSet<INamedTypeSymbol> visited)
+        {
+            if (!type.IsValueType || !type.IsUnmanagedType || ContainsNativeStorage(type))
+            {
+                return false;
+            }
+
+            if (!IsBlitAllowed(type))
+            {
+                return false;
+            }
+
+            if (!visited.Add(type))
+            {
+                return false;
+            }
+
+            int fieldCount = 0;
+            foreach (IFieldSymbol field in type.GetMembers().OfType<IFieldSymbol>())
+            {
+                if (field.IsStatic || field.IsConst)
+                {
+                    continue;
+                }
+
+                if (field.IsFixedSizeBuffer)
+                {
+                    return false;
+                }
+
+                if (HasAttribute(field, "System.NonSerializedAttribute"))
+                {
+                    return false;
+                }
+
+                if (field.IsImplicitlyDeclared)
+                {
+                    if (field.AssociatedSymbol is not IPropertySymbol property ||
+                        property.IsStatic ||
+                        property.IsIndexer ||
+                        property.DeclaredAccessibility != Accessibility.Public ||
+                        property.GetMethod?.DeclaredAccessibility != Accessibility.Public ||
+                        property.SetMethod?.DeclaredAccessibility != Accessibility.Public ||
+                        property.SetMethod.IsInitOnly ||
+                        HasAttribute(property, "System.NonSerializedAttribute") ||
+                        HasAttribute(property, CustomFormatterAttributeName))
+                    {
+                        return false;
+                    }
+                }
+                else
+                {
+                    if (field.DeclaredAccessibility != Accessibility.Public ||
+                        field.IsReadOnly ||
+                        HasAttribute(field, CustomFormatterAttributeName))
+                    {
+                        return false;
+                    }
+                }
+
+                if (!CanBlitFieldType(field.Type, visited))
+                {
+                    return false;
+                }
+
+                fieldCount++;
+            }
+
+            // Avoid blitting empty structs as a 1-byte dummy value.
+            return fieldCount > 0;
+        }
+
+        private bool CanBlitFieldType(ITypeSymbol fieldType, HashSet<INamedTypeSymbol> visited)
+        {
+            if (fieldType.SpecialType != SpecialType.None || fieldType.TypeKind == TypeKind.Enum)
+            {
+                return true;
+            }
+
+            if (fieldType is not INamedTypeSymbol named)
+            {
+                return false;
+            }
+
+            if (FixedElement(named) is not null)
+            {
+                return false;
+            }
+
+            if (HasAttribute(named, FastSerializableGenerator.AttributeName))
+            {
+                return CanBlitStruct(named, visited);
+            }
+
+            if (!visited.Add(named))
+            {
+                return true;
+            }
+
+            foreach (IFieldSymbol field in named.GetMembers().OfType<IFieldSymbol>())
+            {
+                if (field.IsStatic || field.IsConst || field.IsFixedSizeBuffer)
+                {
+                    continue;
+                }
+
+                if (!CanBlitFieldType(field.Type, visited))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private string? GetFormatterType(ITypeSymbol type, out bool raw)
@@ -159,6 +321,26 @@ namespace CathodeAnode.FastSerializer.Generator
 
         public static bool HasAttribute(ISymbol symbol, string name) =>
             symbol.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == name);
+
+        private static bool IsBlitAllowed(INamedTypeSymbol type)
+        {
+            AttributeData? attribute = type.GetAttributes()
+                .FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == FastSerializableGenerator.AttributeName);
+            if (attribute is null)
+            {
+                return true;
+            }
+
+            foreach (KeyValuePair<string, TypedConstant> argument in attribute.NamedArguments)
+            {
+                if (argument.Key == "AllowBlit" && argument.Value.Value is bool allowBlit)
+                {
+                    return allowBlit;
+                }
+            }
+
+            return true;
+        }
 
         public static string FullName(ITypeSymbol type) =>
             type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);

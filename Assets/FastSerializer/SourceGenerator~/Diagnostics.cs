@@ -28,6 +28,10 @@ namespace CathodeAnode.FastSerializer.Generator
             "FSG006", "Unsupported type",
             "Type '{0}' must be a concrete class or a non-ref struct, excluding records");
 
+        public static readonly DiagnosticDescriptor InvalidCustomFormatter = Error(
+            "FSG007", "Invalid custom formatter",
+            "Formatter '{2}' on member '{0}.{1}' must be a concrete struct implementing IFormatter<{3}>");
+
         private static DiagnosticDescriptor Error(string id, string title, string message)
         {
             return new DiagnosticDescriptor(id, title, message, "FastSerializer", DiagnosticSeverity.Error, true);

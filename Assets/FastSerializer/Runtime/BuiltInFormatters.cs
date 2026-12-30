@@ -28,6 +28,7 @@ using Unity.Collections;
 [assembly: BuiltInFormatter(typeof(NativeList<>), typeof(NativeListFormatter<,>), typeof(NativeListFormatter<>))]
 [assembly: BuiltInFormatter(typeof(NativeSlice<>), typeof(NativeSliceFormatter<,>))]
 [assembly: BuiltInFormatter(typeof(NativeReference<>), typeof(NativeReferenceFormatter<,>))]
+[assembly: BuiltInFormatter(typeof(NativeBitArray), typeof(NativeBitArrayFormatter))]
 [assembly: BuiltInFormatter(typeof(NativeQueue<>), typeof(NativeQueueFormatter<,>))]
 [assembly: BuiltInFormatter(typeof(NativeHashMap<,>), typeof(NativeHashMapFormatter<,,,>))]
 [assembly: BuiltInFormatter(typeof(NativeHashSet<>), typeof(NativeHashSetFormatter<,>))]

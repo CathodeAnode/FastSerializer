@@ -18,6 +18,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             Assert.IsInstanceOf<NativeParallelHashSetFormatter<int, UnmanagedFormatter<int>>>(FormatterProvider.Get<NativeParallelHashSet<int>>());
             Assert.IsInstanceOf<NativeHashMapFormatter<int, long, UnmanagedFormatter<int>, UnmanagedFormatter<long>>>(FormatterProvider.Get<NativeHashMap<int, long>>());
             Assert.IsInstanceOf<NativeParallelHashMapFormatter<int, long, UnmanagedFormatter<int>, UnmanagedFormatter<long>>>(FormatterProvider.Get<NativeParallelHashMap<int, long>>());
+            Assert.IsInstanceOf<NativeBitArrayFormatter>(FormatterProvider.Get<NativeBitArray>());
         }
 
         [Test]
@@ -134,6 +135,34 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             Assert.AreEqual(4, points[1].X);
             Assert.AreEqual(2, points[0].Y);
             Assert.AreEqual(4, points[1].Y);
+        }
+
+        [TestCase(1)]
+        [TestCase(8)]
+        [TestCase(13)]
+        [TestCase(65)]
+        public void BitArrayPacksOnlyActiveBits(int length)
+        {
+            using NativeBitArray source = new(length, Allocator.Temp);
+            NativeBitArray destination = new(2, Allocator.Temp);
+            try
+            {
+                source.Set(length - 1, true);
+                Writer writer = new(stackalloc byte[32]);
+                Serializer.Serialize(ref writer, source);
+                Assert.AreEqual(4 + (length + 7) / 8, writer.WrittenCount);
+                Reader reader = new(writer.WrittenSpan);
+                Serializer.Deserialize(ref reader, ref destination);
+                Assert.AreEqual(length, destination.Length);
+                for (int i = 0; i < length; i++)
+                {
+                    Assert.AreEqual(i == length - 1, destination.IsSet(i));
+                }
+            }
+            finally
+            {
+                destination.Dispose();
+            }
         }
     }
 }

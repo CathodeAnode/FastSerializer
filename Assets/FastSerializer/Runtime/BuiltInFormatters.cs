@@ -9,6 +9,7 @@ using Unity.Collections;
 [assembly: BuiltInFormatter(typeof(string), typeof(StringFormatter))]
 [assembly: BuiltInFormatter(typeof(Nullable<>), typeof(NullableFormatter<,>), typeof(NullableFormatter<>))]
 [assembly: BuiltInFormatter(typeof(Array), typeof(ArrayFormatter<,>), typeof(ArrayFormatter<>))]
+[assembly: BuiltInFormatter(typeof(ArraySegment<>), typeof(ArraySegmentFormatter<,>))]
 
 [assembly: BuiltInFormatter(typeof(List<>), typeof(ListFormatter<,>), typeof(ListFormatter<>))]
 [assembly: BuiltInFormatter(typeof(Dictionary<,>), typeof(DictionaryFormatter<,,,>), typeof(DictionaryFormatter<,>))]

@@ -6,7 +6,7 @@ using Unity.Collections;
 
 // The managed provider and the source generator read these same registrations.
 // The optional third type handles collections whose elements can all be copied verbatim.
-[assembly: BuiltInFormatter(typeof(string), typeof(StringFormatter))]
+[assembly: BuiltInFormatter(typeof(string), typeof(Utf8StringFormatter))]
 [assembly: BuiltInFormatter(typeof(Nullable<>), typeof(NullableFormatter<,>), typeof(NullableFormatter<>))]
 [assembly: BuiltInFormatter(typeof(Array), typeof(ArrayFormatter<,>), typeof(ArrayFormatter<>))]
 [assembly: BuiltInFormatter(typeof(ArraySegment<>), typeof(ArraySegmentFormatter<,>))]

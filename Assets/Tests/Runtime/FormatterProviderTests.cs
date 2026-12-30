@@ -66,7 +66,7 @@ namespace CathodeAnode.FastSerializer.Tests
         public void ResolvesAndCachesBuiltInFormatters()
         {
             Assert.IsInstanceOf<UnmanagedFormatter<int>>(FormatterProvider.Get<int>());
-            Assert.IsInstanceOf<StringFormatter>(FormatterProvider.Get<string>());
+            Assert.IsInstanceOf<Utf8StringFormatter>(FormatterProvider.Get<string>());
             Assert.IsInstanceOf<FixedListFormatter<FixedString32Bytes, byte>>(FormatterProvider.Get<FixedString32Bytes>());
             Assert.IsInstanceOf<NativeListFormatter<int>>(FormatterProvider.Get<NativeList<int>>());
             Assert.IsInstanceOf<ListFormatter<int>>(FormatterProvider.Get<List<int>>());

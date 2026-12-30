@@ -1,0 +1,48 @@
+<Project DefaultTargets="StageUpm">
+  <PropertyGroup>
+    <PackageName>com.cathodeanode.fastserializer</PackageName>
+    <RepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</RepoRoot>
+    <SourceDir>$(RepoRoot)/Assets/FastSerializer</SourceDir>
+    <OutputDir>$(RepoRoot)/Build/$(PackageName)</OutputDir>
+    <Recompile Condition="'$(Recompile)' == ''">true</Recompile>
+  </PropertyGroup>
+
+  <Target Name="Recompile" Condition="'$(Recompile)' == 'true'">
+    <Exec Command="unity recompile &quot;$(RepoRoot)&quot;"
+          WorkingDirectory="$(RepoRoot)"
+          StandardOutputImportance="high" />
+  </Target>
+
+  <Target Name="StageUpm" DependsOnTargets="Recompile">
+    <RemoveDir Directories="$(OutputDir)" />
+
+    <ItemGroup>
+      <PackageFiles Include="$(SourceDir)/**/*"
+                    Exclude="$(SourceDir)/SourceGenerator~/bin/**/*;$(SourceDir)/SourceGenerator~/obj/**/*" />
+      <DocumentationFiles Include="$(RepoRoot)/Documentation/**/*" />
+    </ItemGroup>
+
+    <Copy SourceFiles="@(PackageFiles)"
+          DestinationFiles="@(PackageFiles->'$(OutputDir)/%(RecursiveDir)%(Filename)%(Extension)')" />
+
+    <Copy SourceFiles="@(DocumentationFiles)"
+          DestinationFiles="@(DocumentationFiles->'$(OutputDir)/Documentation~/%(RecursiveDir)%(Filename)%(Extension)')" />
+
+    <Copy SourceFiles="$(RepoRoot)/README.md;$(RepoRoot)/CHANGELOG.md"
+          DestinationFolder="$(OutputDir)" />
+    <Copy SourceFiles="$(RepoRoot)/LICENSE"
+          DestinationFiles="$(OutputDir)/LICENSE.md" />
+
+    <Copy SourceFiles="$(RepoRoot)/README.md.meta"
+          DestinationFolder="$(OutputDir)"
+          Condition="Exists('$(RepoRoot)/README.md.meta')" />
+    <Copy SourceFiles="$(RepoRoot)/CHANGELOG.md.meta"
+          DestinationFolder="$(OutputDir)"
+          Condition="Exists('$(RepoRoot)/CHANGELOG.md.meta')" />
+    <Copy SourceFiles="$(RepoRoot)/LICENSE.md.meta"
+          DestinationFolder="$(OutputDir)"
+          Condition="Exists('$(RepoRoot)/LICENSE.md.meta')" />
+
+    <Message Importance="high" Text="Staged $(PackageName) -> $(OutputDir)" />
+  </Target>
+</Project>

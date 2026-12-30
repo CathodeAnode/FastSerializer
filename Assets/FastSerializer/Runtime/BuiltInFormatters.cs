@@ -27,6 +27,7 @@ using Unity.Collections;
 [assembly: BuiltInFormatter(typeof(NativeArray<>), typeof(NativeArrayFormatter<,>), typeof(NativeArrayFormatter<>))]
 [assembly: BuiltInFormatter(typeof(NativeList<>), typeof(NativeListFormatter<,>), typeof(NativeListFormatter<>))]
 [assembly: BuiltInFormatter(typeof(NativeSlice<>), typeof(NativeSliceFormatter<,>))]
+[assembly: BuiltInFormatter(typeof(NativeQueue<>), typeof(NativeQueueFormatter<,>))]
 
 namespace CathodeAnode.FastSerializer
 {

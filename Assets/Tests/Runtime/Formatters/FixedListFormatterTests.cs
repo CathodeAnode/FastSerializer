@@ -5,7 +5,7 @@ using Unity.Collections;
 
 namespace CathodeAnode.FastSerializer.Tests.Formatters
 {
-    public class FixedStringFormatterTests
+    public class FixedListFormatterTests
     {
         [TestCase("")]
         [TestCase("Québec 🚀")]
@@ -13,7 +13,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         [TestCase("123456789012345678901234567é")]
         public void RoundTripsUtf8(string text)
         {
-            TestHelper.ConvertEqual<FixedStringFormatter<FixedString32Bytes>, FixedString32Bytes>(new FixedString32Bytes(text));
+            TestHelper.ConvertEqual<FixedListFormatter<FixedString32Bytes, byte>, FixedString32Bytes>(new FixedString32Bytes(text));
         }
 
         [TestCase(-1)]
@@ -34,7 +34,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             Assert.Throws<FastSerializerException>(() =>
             {
                 Reader reader = new(new byte[sizeof(int) - 1]);
-                new FixedStringFormatter<FixedString32Bytes>().Deserialize(ref reader, ref value);
+                new FixedListFormatter<FixedString32Bytes, byte>().Deserialize(ref reader, ref value);
             });
             Assert.AreEqual("original", value.ToString());
         }
@@ -63,7 +63,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             Assert.Throws<FastSerializerException>(() =>
             {
                 Writer writer = new(buffer);
-                new FixedStringFormatter<FixedString32Bytes>().Serialize(ref writer, value);
+                new FixedListFormatter<FixedString32Bytes, byte>().Serialize(ref writer, value);
             });
             CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 4, 5 }, buffer);
         }
@@ -74,7 +74,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             FastSerializerException error = Assert.Throws<FastSerializerException>(() =>
             {
                 Reader reader = new(source);
-                new FixedStringFormatter<FixedString32Bytes>().Deserialize(ref reader, ref value);
+                new FixedListFormatter<FixedString32Bytes, byte>().Deserialize(ref reader, ref value);
             });
             Assert.AreEqual("original", value.ToString());
             return error;

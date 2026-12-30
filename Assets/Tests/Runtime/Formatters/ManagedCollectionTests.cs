@@ -83,8 +83,10 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             CollectionAssert.AreEqual(data, RoundTrip(new Queue<int>(data)));
             CollectionAssert.AreEqual(new[] { 7, 5, 2 }, RoundTrip(new Stack<int>(data)));
             CollectionAssert.AreEqual(data, RoundTrip(new LinkedList<int>(data)));
+            CollectionAssert.AreEquivalent(data, RoundTrip(new HashSet<int>(data)));
             Assert.IsNull(RoundTrip<Queue<int>>(null));
             Assert.IsNull(RoundTrip<Stack<string>>(null));
+            Assert.IsEmpty(RoundTrip(new HashSet<int>()));
             Assert.IsEmpty(RoundTrip(new List<string>()));
         }
 

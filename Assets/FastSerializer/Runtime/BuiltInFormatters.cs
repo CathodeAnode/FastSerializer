@@ -12,6 +12,7 @@ using Unity.Collections;
 
 [assembly: BuiltInFormatter(typeof(List<>), typeof(ListFormatter<,>), typeof(ListFormatter<>))]
 [assembly: BuiltInFormatter(typeof(Dictionary<,>), typeof(DictionaryFormatter<,,,>), typeof(DictionaryFormatter<,>))]
+[assembly: BuiltInFormatter(typeof(HashSet<>), typeof(HashSetFormatter<,>))]
 [assembly: BuiltInFormatter(typeof(LinkedList<>), typeof(LinkedListFormatter<,>))]
 [assembly: BuiltInFormatter(typeof(Queue<>), typeof(QueueFormatter<,>))]
 [assembly: BuiltInFormatter(typeof(Stack<>), typeof(StackFormatter<,>))]

@@ -31,6 +31,7 @@ using Unity.Collections;
 [assembly: BuiltInFormatter(typeof(NativeQueue<>), typeof(NativeQueueFormatter<,>))]
 [assembly: BuiltInFormatter(typeof(NativeHashMap<,>), typeof(NativeHashMapFormatter<,,,>))]
 [assembly: BuiltInFormatter(typeof(NativeHashSet<>), typeof(NativeHashSetFormatter<,>))]
+[assembly: BuiltInFormatter(typeof(NativeParallelHashMap<,>), typeof(NativeParallelHashMapFormatter<,,,>))]
 [assembly: BuiltInFormatter(typeof(NativeParallelHashSet<>), typeof(NativeParallelHashSetFormatter<,>))]
 
 namespace CathodeAnode.FastSerializer

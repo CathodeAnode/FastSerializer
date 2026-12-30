@@ -85,6 +85,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             CollectionAssert.AreEqual(data, RoundTrip(new LinkedList<int>(data)));
             CollectionAssert.AreEquivalent(data, RoundTrip(new HashSet<int>(data)));
             CollectionAssert.AreEqual(data, RoundTrip(new SortedSet<int>(data)));
+            Assert.AreEqual(5, RoundTrip(new SortedDictionary<string, int> { ["a"] = 5 })["a"]);
             Assert.IsNull(RoundTrip<Queue<int>>(null));
             Assert.IsNull(RoundTrip<Stack<string>>(null));
             Assert.IsEmpty(RoundTrip(new HashSet<int>()));

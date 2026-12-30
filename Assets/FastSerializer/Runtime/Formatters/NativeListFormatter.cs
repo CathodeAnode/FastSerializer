@@ -43,4 +43,47 @@ namespace CathodeAnode.FastSerializer.Formatters
             bytes.CopyTo(new Span<byte>(value.GetUnsafePtr(), bytes.Length));
         }
     }
+
+    public readonly struct NativeListFormatter<T, TFormatter> : IFormatter<NativeList<T>>
+        where T : unmanaged
+        where TFormatter : struct, IFormatter<T>
+    {
+        public void Serialize(ref Writer writer, in NativeList<T> value)
+        {
+            if (!value.IsCreated)
+            {
+                throw new InvalidOperationException("Create the native list before serialization.");
+            }
+
+            new ArrayFormatter<T, TFormatter>().Serialize(ref writer, value.AsArray().AsReadOnlySpan());
+        }
+
+        public void Deserialize(ref Reader reader, ref NativeList<T> value)
+        {
+            if (!value.IsCreated)
+            {
+                throw new InvalidOperationException("Create the native list before deserialization.");
+            }
+
+            int count = reader.ReadUnmanaged<int>();
+            if (count < 0)
+            {
+                ThrowHelper.ThrowNegativeLength(count);
+            }
+
+            int reused = Math.Min(count, value.Length);
+            value.ResizeUninitialized(reused);
+            for (int i = 0; i < reused; i++)
+            {
+                default(TFormatter).Deserialize(ref reader, ref value.ElementAt(i));
+            }
+
+            for (int i = reused; i < count; i++)
+            {
+                T item = default;
+                default(TFormatter).Deserialize(ref reader, ref item);
+                value.Add(item);
+            }
+        }
+    }
 }

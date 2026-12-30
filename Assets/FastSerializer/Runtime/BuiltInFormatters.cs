@@ -13,6 +13,8 @@ using Unity.Collections;
 [assembly: BuiltInFormatter(typeof(List<>), typeof(ListFormatter<,>), typeof(ListFormatter<>))]
 [assembly: BuiltInFormatter(typeof(Dictionary<,>), typeof(DictionaryFormatter<,,,>), typeof(DictionaryFormatter<,>))]
 
+[assembly: BuiltInFormatter(typeof(NativeList<>), typeof(NativeListFormatter<,>), typeof(NativeListFormatter<>))]
+
 namespace CathodeAnode.FastSerializer
 {
     [AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]

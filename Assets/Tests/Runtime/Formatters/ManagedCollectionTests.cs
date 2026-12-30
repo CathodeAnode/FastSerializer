@@ -18,6 +18,20 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         public List<FixedString32Bytes> Labels;
     }
 
+    [FastSerializable]
+    internal partial class Sequences
+    {
+        public HashSet<string> Set;
+        public SortedSet<int> Ordered;
+        public SortedDictionary<string, int> Map;
+        public LinkedList<string> Linked;
+        public Queue<int> Queue;
+        public Stack<int> Stack;
+        public ArraySegment<int> Segment;
+        public Memory<int> Writable;
+        public ReadOnlyMemory<string> ReadOnly;
+    }
+
     public class ManagedCollectionTests
     {
         [Test]
@@ -74,6 +88,44 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             Serializer.Serialize(ref dynamicWriter, source.Origin);
             Serializer.Serialize(ref dynamicWriter, source.Labels);
             CollectionAssert.AreEqual(writer.WrittenSpan.ToArray(), dynamicWriter.WrittenSpan.ToArray());
+        }
+
+        [Test]
+        public void GeneratedSequencesPreserveOrderAndOnlyWriteActiveRanges()
+        {
+            int[] items = { -1, 2, 3, -4 };
+            Sequences source = new()
+            {
+                Set = new() { "one", "two" },
+                Ordered = new() { 7, 1 },
+                Map = new() { ["b"] = 2, ["a"] = 1 },
+                Linked = new(new[] { "first", "last" }),
+                Queue = new(items),
+                Stack = new(items),
+                Segment = new(items, 1, 2),
+                Writable = items.AsMemory(1, 2),
+                ReadOnly = new[] { "zero", null, "two" }
+            };
+
+            int[] storage = { 10, 11, 12, 13, 14, 15 };
+            Sequences destination = new()
+            {
+                Segment = new(storage, 1, 2),
+                Writable = storage.AsMemory(3, 2)
+            };
+            Writer writer = new(stackalloc byte[512]);
+            Sequences.Serialize(ref writer, source);
+            Reader reader = new(writer.WrittenSpan);
+            Sequences.Deserialize(ref reader, ref destination);
+            Assert.AreEqual(0, reader.Remaining);
+            CollectionAssert.AreEquivalent(source.Set, destination.Set);
+            CollectionAssert.AreEqual(source.Ordered, destination.Ordered);
+            CollectionAssert.AreEqual(source.Map, destination.Map);
+            CollectionAssert.AreEqual(source.Linked, destination.Linked);
+            CollectionAssert.AreEqual(source.Queue, destination.Queue);
+            CollectionAssert.AreEqual(source.Stack, destination.Stack);
+            CollectionAssert.AreEqual(new[] { 10, 2, 3, 2, 3, 15 }, storage);
+            CollectionAssert.AreEqual(source.ReadOnly.ToArray(), destination.ReadOnly.ToArray());
         }
 
         [Test]

@@ -13,6 +13,7 @@ using Unity.Collections;
 [assembly: BuiltInFormatter(typeof(List<>), typeof(ListFormatter<,>), typeof(ListFormatter<>))]
 [assembly: BuiltInFormatter(typeof(Dictionary<,>), typeof(DictionaryFormatter<,,,>), typeof(DictionaryFormatter<,>))]
 [assembly: BuiltInFormatter(typeof(Queue<>), typeof(QueueFormatter<,>))]
+[assembly: BuiltInFormatter(typeof(Stack<>), typeof(StackFormatter<,>))]
 
 // Inline Unity lists and strings share the same element contract regardless of capacity.
 [assembly: BuiltInFormatter(typeof(INativeList<>), typeof(FixedListFormatter<,,>), typeof(FixedListFormatter<,>))]

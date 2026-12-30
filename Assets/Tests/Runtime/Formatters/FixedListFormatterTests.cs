@@ -7,6 +7,27 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
 {
     public class FixedListFormatterTests
     {
+        [Test]
+        public void ResolvesAllFixedCapacities()
+        {
+            AssertFixed<FixedString32Bytes, byte>();
+            AssertFixed<FixedString64Bytes, byte>();
+            AssertFixed<FixedString128Bytes, byte>();
+            AssertFixed<FixedString512Bytes, byte>();
+            AssertFixed<FixedString4096Bytes, byte>();
+            AssertFixed<FixedList32Bytes<int>, int>();
+            AssertFixed<FixedList64Bytes<int>, int>();
+            AssertFixed<FixedList128Bytes<int>, int>();
+            AssertFixed<FixedList512Bytes<int>, int>();
+            AssertFixed<FixedList4096Bytes<int>, int>();
+        }
+
+        private static void AssertFixed<TList, T>() where TList : unmanaged, INativeList<T> where T : unmanaged
+        {
+            Assert.IsInstanceOf<FixedListFormatter<TList, T>>(FormatterProvider.Get<TList>());
+            TestHelper.ConvertEqual(default(TList));
+        }
+
         [TestCase("")]
         [TestCase("Québec 🚀")]
         [TestCase("12345678901234567890")]

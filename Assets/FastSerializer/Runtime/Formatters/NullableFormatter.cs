@@ -29,4 +29,31 @@ namespace CathodeAnode.FastSerializer.Formatters
             value = reader.ReadUnmanaged<T>();
         }
     }
+
+    public readonly struct NullableFormatter<T, TFormatter> : IFormatter<T?>
+        where T : struct
+        where TFormatter : struct, IFormatter<T>
+    {
+        public void Serialize(ref Writer writer, in T? value)
+        {
+            writer.WriteUnmanaged(value.HasValue);
+            if (value.HasValue)
+            {
+                default(TFormatter).Serialize(ref writer, value.GetValueOrDefault());
+            }
+        }
+
+        public void Deserialize(ref Reader reader, ref T? value)
+        {
+            if (!reader.ReadUnmanaged<bool>())
+            {
+                value = null;
+                return;
+            }
+
+            T item = value.GetValueOrDefault();
+            default(TFormatter).Deserialize(ref reader, ref item);
+            value = item;
+        }
+    }
 }

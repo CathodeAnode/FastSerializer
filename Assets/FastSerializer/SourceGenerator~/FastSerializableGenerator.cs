@@ -19,10 +19,14 @@ namespace CathodeAnode.FastSerializer.Generator
                 static (node, _) => node is TypeDeclarationSyntax,
                 static (context, _) => (INamedTypeSymbol)context.TargetSymbol);
 
-            context.RegisterSourceOutput(types, Generate);
+            IncrementalValueProvider<TypeClassifier> classifiers = context.CompilationProvider.Select(
+                static (compilation, _) => new TypeClassifier(compilation));
+
+            context.RegisterSourceOutput(types.Combine(classifiers),
+                static (output, input) => Generate(output, input.Left, input.Right));
         }
 
-        private static void Generate(SourceProductionContext context, INamedTypeSymbol type)
+        private static void Generate(SourceProductionContext context, INamedTypeSymbol type, TypeClassifier classifier)
         {
             DiagnosticDescriptor? error = Validate(type);
             if (error is not null)
@@ -31,7 +35,7 @@ namespace CathodeAnode.FastSerializer.Generator
                 return;
             }
 
-            string? source = TypeEmitter.Emit(type, context);
+            string? source = TypeEmitter.Emit(type, context, classifier);
             if (source is not null)
             {
                 context.AddSource($"{type}.FastSerializable.g.cs", SourceText.From(source, Encoding.UTF8));

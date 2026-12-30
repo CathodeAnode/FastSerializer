@@ -1,95 +1,166 @@
+using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 
 namespace CathodeAnode.FastSerializer.Generator
 {
-    internal static class TypeClassifier
+    internal sealed class TypeClassifier
     {
         private const string Formatters = "global::CathodeAnode.FastSerializer.Formatters";
+        private const string NativeContainer = "Unity.Collections.LowLevel.Unsafe.NativeContainerAttribute";
+        private readonly INamedTypeSymbol? _nativeList;
+        private readonly INamedTypeSymbol? _nativeDisposable;
+        private readonly Dictionary<INamedTypeSymbol, (string Formatter, string? Bulk)> _builtIns =
+            new(SymbolEqualityComparer.Default);
 
-        // Return the concrete receiver for both Serialize and Deserialize. Generated calls
-        // never need a registry lookup, interface dispatch or boxing.
-        public static string? GetReceiver(ITypeSymbol type)
+        public TypeClassifier(Compilation compilation)
         {
-            if (type.SpecialType == SpecialType.System_String)
+            _nativeList = compilation.GetTypeByMetadataName("Unity.Collections.INativeList`1");
+            _nativeDisposable = compilation.GetTypeByMetadataName("Unity.Collections.INativeDisposable");
+            INamedTypeSymbol? registration = compilation.GetTypeByMetadataName("CathodeAnode.FastSerializer.BuiltInFormatterAttribute");
+            if (registration is null)
             {
-                return $"default({Formatters}.StringFormatter)";
+                return;
             }
 
-            if (type is IArrayTypeSymbol array && array.IsSZArray && CanCopyRaw(array.ElementType))
+            foreach (AttributeData attribute in registration.ContainingAssembly.GetAttributes())
             {
-                return Formatter("ArrayFormatter", array.ElementType);
+                if (!SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, registration))
+                {
+                    continue;
+                }
+
+                ImmutableArray<TypedConstant> arguments = attribute.ConstructorArguments;
+                INamedTypeSymbol target = (INamedTypeSymbol)arguments[0].Value!;
+                INamedTypeSymbol formatter = (INamedTypeSymbol)arguments[1].Value!;
+                INamedTypeSymbol? bulk = (INamedTypeSymbol?)arguments[2].Value;
+                _builtIns.Add(target.OriginalDefinition, (formatter.Name, bulk?.Name));
+            }
+        }
+
+        public string? GetReceiver(ITypeSymbol type)
+        {
+            if (HasAttribute(type, FastSerializableGenerator.AttributeName))
+            {
+                return FullName(type);
             }
 
-            if (type is not INamedTypeSymbol named || named.IsRefLikeType)
+            string? formatter = GetFormatterType(type, out _);
+            return formatter is null ? null : $"default({formatter})";
+        }
+
+        private string? GetFormatterType(ITypeSymbol type, out bool raw)
+        {
+            raw = false;
+            if (type is IArrayTypeSymbol array && array.IsSZArray)
+            {
+                return Bind(_builtIns[array.BaseType!], new[] { array.ElementType });
+            }
+
+            if (type is not INamedTypeSymbol named || named.IsRefLikeType || named.IsAbstract)
             {
                 return null;
             }
 
             if (HasAttribute(named, FastSerializableGenerator.AttributeName))
             {
-                return FullName(named);
+                return FullName(named) + ".Formatter";
             }
 
-            if (named.IsGenericType)
+            if (_builtIns.TryGetValue(named.OriginalDefinition, out (string Formatter, string? Bulk) entry))
             {
-                string? formatter = GetGenericFormatter(named);
-                if (formatter is not null)
-                {
-                    return named.TypeArguments.All(CanCopyRaw)
-                        ? Formatter(formatter, named.TypeArguments.ToArray())
-                        : null;
-                }
+                return named.IsGenericType
+                    ? Bind(entry, named.TypeArguments)
+                    : $"{Formatters}.{entry.Formatter}";
             }
 
-            if (!named.IsUnmanagedType)
+            if (!named.IsUnmanagedType || ContainsNativeStorage(named))
             {
                 return null;
             }
 
-            bool fixedString = named.AllInterfaces.Any(i => i.ToDisplayString() == "Unity.Collections.INativeList<byte>")
-                && named.AllInterfaces.Any(i => i.ToDisplayString() == "Unity.Collections.IUTF8Bytes");
-            return Formatter(fixedString ? "FixedStringFormatter" : "UnmanagedFormatter", named);
-        }
-
-        private static string? GetGenericFormatter(INamedTypeSymbol type)
-        {
-            if (type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
+            ITypeSymbol? element = FixedElement(named);
+            if (element is not null)
             {
-                return "NullableFormatter";
+                return Bind(_builtIns[_nativeList!], new[] { element }, named);
             }
 
-            return (type.ContainingNamespace.ToDisplayString(), type.MetadataName) switch
+            raw = true;
+            return $"{Formatters}.UnmanagedFormatter<{FullName(type)}>";
+        }
+
+        private string? Bind((string Formatter, string? Bulk) entry, IEnumerable<ITypeSymbol> elements, ITypeSymbol? container = null)
+        {
+            List<string> arguments = new();
+            if (container is not null)
             {
-                ("System.Collections.Generic", "List`1") => "ListFormatter",
-                ("System.Collections.Generic", "Dictionary`2") => "DictionaryFormatter",
-                ("Unity.Collections", "NativeList`1") => "NativeListFormatter",
-                _ => null
-            };
+                arguments.Add(FullName(container));
+            }
+
+            bool allRaw = true;
+            List<string> children = new();
+            foreach (ITypeSymbol element in elements)
+            {
+                string? child = GetFormatterType(element, out bool raw);
+                if (child is null || HasAttribute(element, NativeContainer))
+                {
+                    return null;
+                }
+
+                arguments.Add(FullName(element));
+                children.Add(child);
+                allRaw &= raw;
+            }
+
+            if (entry.Bulk is not null && allRaw)
+            {
+                return $"{Formatters}.{entry.Bulk}<{string.Join(", ", arguments)}>";
+            }
+
+            return $"{Formatters}.{entry.Formatter}<{string.Join(", ", arguments.Concat(children))}>";
         }
 
-        private static bool CanCopyRaw(ITypeSymbol type)
+        private ITypeSymbol? FixedElement(INamedTypeSymbol type)
         {
-            // A bulk copy must not bypass generated member selection or copy a native list handle.
-            return type is INamedTypeSymbol named && named.IsUnmanagedType && !named.IsRefLikeType
-                && !HasAttribute(named, FastSerializableGenerator.AttributeName)
-                && GetGenericFormatter(named) is null;
+            if (_nativeList is null ||
+                !SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, _nativeList.ContainingAssembly))
+            {
+                return null;
+            }
+
+            return type.AllInterfaces.FirstOrDefault(i =>
+                SymbolEqualityComparer.Default.Equals(i.OriginalDefinition, _nativeList))?.TypeArguments[0];
         }
 
-        public static bool HasAttribute(ISymbol symbol, string name)
+        private bool ContainsNativeStorage(ITypeSymbol type)
         {
-            return symbol.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == name);
+            if (type.TypeKind is TypeKind.Pointer or TypeKind.FunctionPointer
+                || type.SpecialType is SpecialType.System_IntPtr or SpecialType.System_UIntPtr
+                || HasAttribute(type, NativeContainer)
+                || type.AllInterfaces.Any(i => SymbolEqualityComparer.Default.Equals(i, _nativeDisposable)))
+            {
+                return true;
+            }
+
+            if (type.SpecialType != SpecialType.None || type.TypeKind == TypeKind.Enum)
+            {
+                return false;
+            }
+
+            if (type is INamedTypeSymbol named && FixedElement(named) is ITypeSymbol element)
+            {
+                return ContainsNativeStorage(element);
+            }
+
+            return type.GetMembers().OfType<IFieldSymbol>()
+                .Any(field => !field.IsStatic && !field.IsFixedSizeBuffer && ContainsNativeStorage(field.Type));
         }
 
-        public static string FullName(ITypeSymbol type)
-        {
-            return type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-        }
+        public static bool HasAttribute(ISymbol symbol, string name) =>
+            symbol.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == name);
 
-        private static string Formatter(string name, params ITypeSymbol[] arguments)
-        {
-            string types = string.Join(", ", arguments.Select(FullName));
-            return $"default({Formatters}.{name}<{types}>)";
-        }
+        public static string FullName(ITypeSymbol type) =>
+            type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
     }
 }

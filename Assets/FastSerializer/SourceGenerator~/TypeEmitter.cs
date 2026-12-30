@@ -9,7 +9,7 @@ namespace CathodeAnode.FastSerializer.Generator
     {
         private const string Runtime = "global::CathodeAnode.FastSerializer";
 
-        public static string? Emit(INamedTypeSymbol type, SourceProductionContext context)
+        public static string? Emit(INamedTypeSymbol type, SourceProductionContext context, TypeClassifier classifier)
         {
             StringBuilder write = new();
             StringBuilder read = new();
@@ -35,7 +35,7 @@ namespace CathodeAnode.FastSerializer.Generator
                     continue;
                 }
 
-                string? receiver = TypeClassifier.GetReceiver(memberType);
+                string? receiver = classifier.GetReceiver(memberType);
                 if (receiver is null || member is IPropertySymbol { SetMethod.IsInitOnly: true })
                 {
                     context.ReportDiagnostic(Diagnostic.Create(Diagnostics.UnsupportedMemberType,

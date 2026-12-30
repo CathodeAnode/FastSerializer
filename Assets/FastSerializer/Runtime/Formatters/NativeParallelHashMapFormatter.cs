@@ -1,5 +1,6 @@
 using System;
 using Unity.Collections;
+using Unity.Collections.LowLevel.Unsafe;
 
 namespace CathodeAnode.FastSerializer.Formatters
 {
@@ -18,7 +19,7 @@ namespace CathodeAnode.FastSerializer.Formatters
             }
 
             writer.WriteUnmanaged(value.Count());
-            foreach (var pair in value)
+            foreach (KeyValue<TKey, TValue> pair in value)
             {
                 default(TKeyFormatter).Serialize(ref writer, pair.Key);
                 default(TValueFormatter).Serialize(ref writer, in pair.Value);

@@ -24,6 +24,7 @@ using Unity.Collections;
 
 // Inline Unity lists and strings share the same element contract regardless of capacity.
 [assembly: BuiltInFormatter(typeof(INativeList<>), typeof(FixedListFormatter<,,>), typeof(FixedListFormatter<,>))]
+[assembly: BuiltInFormatter(typeof(NativeArray<>), typeof(NativeArrayFormatter<,>), typeof(NativeArrayFormatter<>))]
 [assembly: BuiltInFormatter(typeof(NativeList<>), typeof(NativeListFormatter<,>), typeof(NativeListFormatter<>))]
 
 namespace CathodeAnode.FastSerializer

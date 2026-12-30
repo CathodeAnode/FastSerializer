@@ -8,6 +8,40 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
     public class NativeCollectionTests
     {
         [Test]
+        public void ResolvesNativeFormatters()
+        {
+            Assert.IsInstanceOf<NativeArrayFormatter<int>>(FormatterProvider.Get<NativeArray<int>>());
+        }
+
+        [Test]
+        public void NativeArrayMustBeCreatedWithMatchingLength()
+        {
+            NativeArray<int> destination = default;
+            byte[] bytes = BitConverter.GetBytes(2);
+            Assert.Throws<InvalidOperationException>(() =>
+            {
+                Reader reader = new(bytes);
+                Serializer.Deserialize(ref reader, ref destination);
+            });
+
+            destination = new NativeArray<int>(1, Allocator.Temp);
+            try
+            {
+                destination[0] = 99;
+                Assert.Throws<FastSerializerException>(() =>
+                {
+                    Reader reader = new(bytes);
+                    Serializer.Deserialize(ref reader, ref destination);
+                });
+                Assert.AreEqual(99, destination[0]);
+            }
+            finally
+            {
+                destination.Dispose();
+            }
+        }
+
+        [Test]
         public void FixedStringSharesTheFixedByteListFormat()
         {
             Writer writer = new(stackalloc byte[32]);

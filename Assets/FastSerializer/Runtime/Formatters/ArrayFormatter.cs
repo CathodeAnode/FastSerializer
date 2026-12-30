@@ -61,4 +61,48 @@ namespace CathodeAnode.FastSerializer.Formatters
             bytes.CopyTo(MemoryMarshal.AsBytes(value.AsSpan()));
         }
     }
+
+    public readonly struct ArrayFormatter<T, TFormatter> : IFormatter<T[]>
+        where TFormatter : struct, IFormatter<T>
+    {
+        public void Serialize(ref Writer writer, in T[] value)
+        {
+            if (value is null)
+            {
+                ThrowHelper.ThrowArgumentNull(nameof(value));
+            }
+
+            Serialize(ref writer, value.AsSpan());
+        }
+
+        public void Serialize(ref Writer writer, ReadOnlySpan<T> value)
+        {
+            TFormatter formatter = default;
+            writer.WriteUnmanaged(value.Length);
+            foreach (ref readonly T item in value)
+            {
+                formatter.Serialize(ref writer, in item);
+            }
+        }
+
+        public void Deserialize(ref Reader reader, [AllowNull] ref T[] value)
+        {
+            int count = reader.ReadUnmanaged<int>();
+            if (count < 0)
+            {
+                ThrowHelper.ThrowNegativeLength(count);
+            }
+
+            if (value is null || value.Length != count)
+            {
+                value = count == 0 ? Array.Empty<T>() : new T[count];
+            }
+
+            TFormatter formatter = default;
+            for (int i = 0; i < count; i++)
+            {
+                formatter.Deserialize(ref reader, ref value[i]);
+            }
+        }
+    }
 }

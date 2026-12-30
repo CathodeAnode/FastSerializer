@@ -69,4 +69,60 @@ namespace CathodeAnode.FastSerializer.Formatters
 #endif
         }
     }
+
+    public readonly struct ListFormatter<T, TFormatter> : IFormatter<List<T>?>
+        where TFormatter : struct, IFormatter<T>
+    {
+        public void Serialize(ref Writer writer, in List<T>? value)
+        {
+            writer.WriteUnmanaged(value?.Count ?? -1);
+            if (value is null)
+            {
+                return;
+            }
+
+            TFormatter formatter = default;
+            foreach (T item in value)
+            {
+                formatter.Serialize(ref writer, in item);
+            }
+        }
+
+        public void Deserialize(ref Reader reader, ref List<T>? value)
+        {
+            int count = reader.ReadUnmanaged<int>();
+            if (count == -1)
+            {
+                value = null;
+                return;
+            }
+
+            if (count < 0)
+            {
+                ThrowHelper.ThrowNegativeLength(count);
+            }
+
+            value ??= new List<T>();
+            TFormatter formatter = default;
+            int reused = Math.Min(count, value.Count);
+            for (int i = 0; i < reused; i++)
+            {
+                T item = value[i];
+                formatter.Deserialize(ref reader, ref item);
+                value[i] = item;
+            }
+
+            if (value.Count > count)
+            {
+                value.RemoveRange(count, value.Count - count);
+            }
+
+            for (int i = reused; i < count; i++)
+            {
+                T item = default!;
+                formatter.Deserialize(ref reader, ref item);
+                value.Add(item);
+            }
+        }
+    }
 }

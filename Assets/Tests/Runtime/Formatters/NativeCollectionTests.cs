@@ -11,6 +11,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         public void ResolvesNativeFormatters()
         {
             Assert.IsInstanceOf<NativeArrayFormatter<int>>(FormatterProvider.Get<NativeArray<int>>());
+            Assert.IsInstanceOf<NativeSliceFormatter<int, UnmanagedFormatter<int>>>(FormatterProvider.Get<NativeSlice<int>>());
         }
 
         [Test]
@@ -84,6 +85,26 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
                 Serializer.Deserialize(ref invalid, ref source);
             });
             Assert.AreEqual(source.Capacity, source.Length);
+        }
+
+        [Test]
+        public void SlicePreservesStrideAndSurroundingElements()
+        {
+            using NativeArray<TestPoint> points = new(new[]
+            {
+                new TestPoint { X = 1, Y = 2 },
+                new TestPoint { X = 3, Y = 4 }
+            }, Allocator.Temp);
+            NativeSlice<int> slice = new NativeSlice<TestPoint>(points).SliceWithStride<int>(sizeof(int));
+            Writer writer = new(stackalloc byte[12]);
+            Serializer.Serialize(ref writer, slice);
+            NativeSlice<int> target = new NativeSlice<TestPoint>(points).SliceWithStride<int>(0);
+            Reader reader = new(writer.WrittenSpan);
+            Serializer.Deserialize(ref reader, ref target);
+            Assert.AreEqual(2, points[0].X);
+            Assert.AreEqual(4, points[1].X);
+            Assert.AreEqual(2, points[0].Y);
+            Assert.AreEqual(4, points[1].Y);
         }
     }
 }

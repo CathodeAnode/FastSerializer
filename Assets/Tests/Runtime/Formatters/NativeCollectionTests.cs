@@ -16,6 +16,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             Assert.IsInstanceOf<NativeReferenceFormatter<int, UnmanagedFormatter<int>>>(FormatterProvider.Get<NativeReference<int>>());
             Assert.IsInstanceOf<NativeHashSetFormatter<int, UnmanagedFormatter<int>>>(FormatterProvider.Get<NativeHashSet<int>>());
             Assert.IsInstanceOf<NativeParallelHashSetFormatter<int, UnmanagedFormatter<int>>>(FormatterProvider.Get<NativeParallelHashSet<int>>());
+            Assert.IsInstanceOf<NativeHashMapFormatter<int, long, UnmanagedFormatter<int>, UnmanagedFormatter<long>>>(FormatterProvider.Get<NativeHashMap<int, long>>());
         }
 
         [Test]
@@ -43,6 +44,29 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             finally
             {
                 destination.Dispose();
+            }
+        }
+
+        [Test]
+        public void NativeMapFormatsItsKeysAndValues()
+        {
+            NativeHashMap<FixedString32Bytes, GeneratedPoint> map = new(1, Allocator.Temp);
+            try
+            {
+                FixedString32Bytes key = new("Hi");
+                map.Add(key, new GeneratedPoint { X = 1, Y = 2, Excluded = 3 });
+                Writer writer = new(stackalloc byte[64]);
+                Serializer.Serialize(ref writer, map);
+                Assert.AreEqual(4 * sizeof(int) + 2, writer.WrittenCount);
+                Reader reader = new(writer.WrittenSpan);
+                Serializer.Deserialize(ref reader, ref map);
+                Assert.AreEqual(1, map[key].X);
+                Assert.AreEqual(2, map[key].Y);
+                Assert.AreEqual(0, map[key].Excluded);
+            }
+            finally
+            {
+                map.Dispose();
             }
         }
 

@@ -1,0 +1,79 @@
+using System;
+using System.Collections.Generic;
+using NUnit.Framework;
+using Unity.Collections;
+
+namespace CathodeAnode.FastSerializer.Tests.Formatters
+{
+    [FastSerializable]
+    internal partial class CollectionData
+    {
+        public List<string> Names;
+        public List<List<int>> Groups;
+        public GeneratedPoint[] Points;
+        public List<GeneratedMessage> Messages;
+        public Dictionary<string, GeneratedPoint> Lookup;
+        public int?[] Optional;
+        public GeneratedPoint? Origin;
+        public List<FixedString32Bytes> Labels;
+    }
+
+    public class ManagedCollectionTests
+    {
+        [Test]
+        public void NestedFormattersPreserveSelectedFieldsAndReuseObjects()
+        {
+            GeneratedPoint point = new() { X = 3, Y = 7, Excluded = 99 };
+            CollectionData source = new()
+            {
+                Names = new() { null, "", "hello" },
+                Groups = new() { new() { 1, 2 }, null, new() },
+                Points = new[] { point },
+                Messages = new() { new GeneratedMessage { Text = "abc" }, null },
+                Lookup = new() { ["key"] = point },
+                Optional = new int?[] { null, 4 },
+                Origin = point,
+                Labels = new() { new FixedString32Bytes("hi") }
+            };
+
+            GeneratedMessage existing = new();
+            CollectionData destination = new()
+            {
+                Messages = new() { existing, new(), new() },
+                Points = new[] { new GeneratedPoint { Excluded = 12 } }
+            };
+            Writer writer = new(stackalloc byte[512]);
+            CollectionData.Serialize(ref writer, source);
+            Reader reader = new(writer.WrittenSpan);
+            CollectionData.Deserialize(ref reader, ref destination);
+            Assert.AreEqual(0, reader.Remaining);
+            CollectionAssert.AreEqual(source.Names, destination.Names);
+            CollectionAssert.AreEqual(source.Groups[0], destination.Groups[0]);
+            Assert.IsNull(destination.Groups[1]);
+            Assert.IsEmpty(destination.Groups[2]);
+            Assert.AreEqual(7, destination.Points[0].Y);
+            Assert.AreEqual(12, destination.Points[0].Excluded);
+            Assert.AreEqual(2, destination.Messages.Count);
+            Assert.AreSame(existing, destination.Messages[0]);
+            Assert.AreEqual("abc", existing.Text);
+            Assert.IsNull(destination.Messages[1]);
+            Assert.AreEqual(3, destination.Lookup["key"].X);
+            Assert.AreEqual(0, destination.Lookup["key"].Excluded);
+            CollectionAssert.AreEqual(source.Optional, destination.Optional);
+            Assert.AreEqual(0, destination.Origin.Value.Excluded);
+            Assert.AreEqual("hi", destination.Labels[0].ToString());
+
+            Writer dynamicWriter = new(stackalloc byte[512]);
+            dynamicWriter.WriteUnmanaged(true);
+            Serializer.Serialize(ref dynamicWriter, source.Names);
+            Serializer.Serialize(ref dynamicWriter, source.Groups);
+            Serializer.Serialize(ref dynamicWriter, source.Points);
+            Serializer.Serialize(ref dynamicWriter, source.Messages);
+            Serializer.Serialize(ref dynamicWriter, source.Lookup);
+            Serializer.Serialize(ref dynamicWriter, source.Optional);
+            Serializer.Serialize(ref dynamicWriter, source.Origin);
+            Serializer.Serialize(ref dynamicWriter, source.Labels);
+            CollectionAssert.AreEqual(writer.WrittenSpan.ToArray(), dynamicWriter.WrittenSpan.ToArray());
+        }
+    }
+}

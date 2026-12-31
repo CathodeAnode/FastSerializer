@@ -6,7 +6,6 @@ A fast binary serializer for Unity.
 
 - Burst and Job System compatible
 - Reflectionless (IL2CPP-compatible)
-- Built-in support for Unity.Mathematics and Unity.Collections
 - Support for custom formatters
 
 ## Requirements

@@ -65,21 +65,28 @@ namespace CathodeAnode.FastSerializer.Formatters
 
             if (value is null)
             {
-                value = new Dictionary<TKey, TValue>(count);
-            }
-            else
-            {
-                value.Clear();
-                value.EnsureCapacity(count);
+                Dictionary<TKey, TValue> target = new Dictionary<TKey, TValue>(count);
+                ReadEntries(bytes, target, count);
+                value = target;
+                return;
             }
 
+            value.Clear();
+            value.EnsureCapacity(count);
+            ReadEntries(bytes, value, count);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static unsafe void ReadEntries(ReadOnlySpan<byte> bytes, Dictionary<TKey, TValue> target, int count)
+        {
+            int elementSize = sizeof(KeyValuePair<TKey, TValue>);
 #if NET8_0_OR_GREATER
             ref byte cursor = ref MemoryMarshal.GetReference(bytes);
             for (int i = 0; i < count; i++)
             {
                 KeyValuePair<TKey, TValue> pair = Unsafe.ReadUnaligned<KeyValuePair<TKey, TValue>>(ref cursor);
                 cursor = ref Unsafe.Add(ref cursor, elementSize);
-                ref TValue slot = ref CollectionsMarshal.GetValueRefOrAddDefault(value, pair.Key, out bool exists);
+                ref TValue slot = ref CollectionsMarshal.GetValueRefOrAddDefault(target, pair.Key, out bool exists);
                 if (exists)
                 {
                     ThrowHelper.ThrowMessage("The serialized dictionary contains duplicate keys.");
@@ -91,7 +98,7 @@ namespace CathodeAnode.FastSerializer.Formatters
             {
                 KeyValuePair<TKey, TValue> pair = MemoryMarshal.Read<KeyValuePair<TKey, TValue>>(bytes);
                 bytes = bytes.Slice(elementSize);
-                if (!value.TryAdd(pair.Key, pair.Value))
+                if (!target.TryAdd(pair.Key, pair.Value))
                 {
                     ThrowHelper.ThrowMessage("The serialized dictionary contains duplicate keys.");
                 }
@@ -138,14 +145,20 @@ namespace CathodeAnode.FastSerializer.Formatters
 
             if (value is null)
             {
-                value = new Dictionary<TKey, TValue>(count);
-            }
-            else
-            {
-                value.Clear();
-                value.EnsureCapacity(count);
+                Dictionary<TKey, TValue> target = new Dictionary<TKey, TValue>(count);
+                ReadEntries(ref reader, target, count);
+                value = target;
+                return;
             }
 
+            value.Clear();
+            value.EnsureCapacity(count);
+            ReadEntries(ref reader, value, count);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void ReadEntries(ref Reader reader, Dictionary<TKey, TValue> target, int count)
+        {
             TKeyFormatter keys = default;
             TValueFormatter values = default;
             for (int i = 0; i < count; i++)
@@ -154,7 +167,7 @@ namespace CathodeAnode.FastSerializer.Formatters
                 TValue item = default!;
                 keys.Deserialize(ref reader, ref key);
                 values.Deserialize(ref reader, ref item);
-                if (key is null || !value.TryAdd(key, item))
+                if (key is null || !target.TryAdd(key, item))
                 {
                     ThrowHelper.ThrowMessage("The serialized dictionary contains a null or duplicate key.");
                 }

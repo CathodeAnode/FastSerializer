@@ -6,14 +6,14 @@ using Unity.Collections;
 namespace CathodeAnode.FastSerializer
 {
     [GenerateTestsForBurstCompatibility]
-    public ref struct Reader
+    public ref struct FastSerializerReader
     {
         private readonly ReadOnlySpan<byte> _source;
         private int _consumed;
 
         /// <summary>Starts reading at the beginning of the source.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public Reader(ReadOnlySpan<byte> source)
+        public FastSerializerReader(ReadOnlySpan<byte> source)
         {
             _source = source;
             _consumed = 0;

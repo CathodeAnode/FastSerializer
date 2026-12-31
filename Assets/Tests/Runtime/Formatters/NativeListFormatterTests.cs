@@ -33,7 +33,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             using NativeList<int> destination = new(8, Allocator.Temp);
             destination.ResizeUninitialized(5);
             int capacity = destination.Capacity;
-            Reader reader = new(bytes);
+            FastSerializerReader reader = new(bytes);
             NativeList<int> target = destination;
             new NativeListFormatter<int>().Deserialize(ref reader, ref target);
 
@@ -51,12 +51,12 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             NativeList<int> list = default;
             SerializerAssert.Throws<InvalidOperationException>(
                 new byte[4],
-                (ref Writer w) => new NativeListFormatter<int>().Serialize(ref w, list));
+                (ref FastSerializerWriter w) => new NativeListFormatter<int>().Serialize(ref w, list));
 
-            Reader reader = new(new byte[4]);
+            FastSerializerReader reader = new(new byte[4]);
             SerializerAssert.Throws<InvalidOperationException>(
                 ref reader,
-                (ref Reader r) => new NativeListFormatter<int>().Deserialize(ref r, ref list));
+                (ref FastSerializerReader r) => new NativeListFormatter<int>().Deserialize(ref r, ref list));
             Assert.IsFalse(list.IsCreated);
         }
 

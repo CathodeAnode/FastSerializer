@@ -8,7 +8,7 @@ namespace CathodeAnode.FastSerializer.Formatters
     public readonly struct NativeArrayFormatter<T> : IFormatter<NativeArray<T>>
         where T : unmanaged
     {
-        public void Serialize(ref Writer writer, in NativeArray<T> value)
+        public void Serialize(ref FastSerializerWriter writer, in NativeArray<T> value)
         {
             if (!value.IsCreated)
             {
@@ -18,7 +18,7 @@ namespace CathodeAnode.FastSerializer.Formatters
             new ArrayFormatter<T>().Serialize(ref writer, value.AsReadOnlySpan());
         }
 
-        public unsafe void Deserialize(ref Reader reader, ref NativeArray<T> value)
+        public unsafe void Deserialize(ref FastSerializerReader reader, ref NativeArray<T> value)
         {
             if (!value.IsCreated)
             {
@@ -40,7 +40,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         where T : unmanaged
         where TFormatter : struct, IFormatter<T>
     {
-        public void Serialize(ref Writer writer, in NativeArray<T> value)
+        public void Serialize(ref FastSerializerWriter writer, in NativeArray<T> value)
         {
             if (!value.IsCreated)
             {
@@ -50,7 +50,7 @@ namespace CathodeAnode.FastSerializer.Formatters
             new ArrayFormatter<T, TFormatter>().Serialize(ref writer, value.AsReadOnlySpan());
         }
 
-        public void Deserialize(ref Reader reader, ref NativeArray<T> value)
+        public void Deserialize(ref FastSerializerReader reader, ref NativeArray<T> value)
         {
             if (!value.IsCreated)
             {

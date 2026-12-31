@@ -8,7 +8,7 @@ namespace CathodeAnode.FastSerializer.Formatters
     public readonly struct Utf8StringFormatter : IFormatter<string?>
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Serialize(ref Writer writer, in string? value)
+        public void Serialize(ref FastSerializerWriter writer, in string? value)
         {
             if (value is null)
             {
@@ -25,12 +25,12 @@ namespace CathodeAnode.FastSerializer.Formatters
             ReadOnlySpan<char> chars = value.AsSpan();
             int byteCount = Encoding.UTF8.GetByteCount(chars);
             Span<byte> bytes = writer.ReserveBytes(sizeof(int) + (long)byteCount);
-            Writer.WriteAt(bytes, 0, in byteCount);
+            FastSerializerWriter.WriteAt(bytes, 0, in byteCount);
             Encoding.UTF8.GetBytes(chars, bytes.Slice(sizeof(int)));
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Deserialize(ref Reader reader, ref string? value)
+        public void Deserialize(ref FastSerializerReader reader, ref string? value)
         {
             int byteCount = reader.ReadUnmanaged<int>();
 

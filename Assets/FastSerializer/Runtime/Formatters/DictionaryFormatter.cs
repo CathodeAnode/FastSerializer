@@ -11,7 +11,7 @@ namespace CathodeAnode.FastSerializer.Formatters
     {
         /// <exception cref="FastSerializerException">The count and data do not fit in the remaining buffer.</exception>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public unsafe void Serialize(ref Writer writer, in Dictionary<TKey, TValue>? value)
+        public unsafe void Serialize(ref FastSerializerWriter writer, in Dictionary<TKey, TValue>? value)
         {
             if (value is null)
             {
@@ -46,7 +46,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         /// <summary>Reuses the destination and its comparer, or creates a dictionary with the default comparer.</summary>
         /// <exception cref="FastSerializerException">The count is below -1, the input is incomplete or keys repeat.</exception>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public unsafe void Deserialize(ref Reader reader, ref Dictionary<TKey, TValue>? value)
+        public unsafe void Deserialize(ref FastSerializerReader reader, ref Dictionary<TKey, TValue>? value)
         {
             int count = reader.ReadUnmanaged<int>();
             if (count == -1)
@@ -112,7 +112,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         where TKeyFormatter : struct, IFormatter<TKey>
         where TValueFormatter : struct, IFormatter<TValue>
     {
-        public void Serialize(ref Writer writer, in Dictionary<TKey, TValue>? value)
+        public void Serialize(ref FastSerializerWriter writer, in Dictionary<TKey, TValue>? value)
         {
             writer.WriteUnmanaged(value?.Count ?? -1);
             if (value is null)
@@ -129,7 +129,7 @@ namespace CathodeAnode.FastSerializer.Formatters
             }
         }
 
-        public void Deserialize(ref Reader reader, ref Dictionary<TKey, TValue>? value)
+        public void Deserialize(ref FastSerializerReader reader, ref Dictionary<TKey, TValue>? value)
         {
             int count = reader.ReadUnmanaged<int>();
             if (count == -1)
@@ -157,7 +157,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static void ReadEntries(ref Reader reader, Dictionary<TKey, TValue> target, int count)
+        private static void ReadEntries(ref FastSerializerReader reader, Dictionary<TKey, TValue> target, int count)
         {
             TKeyFormatter keys = default;
             TValueFormatter values = default;

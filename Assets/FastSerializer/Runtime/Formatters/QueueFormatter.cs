@@ -6,7 +6,7 @@ namespace CathodeAnode.FastSerializer.Formatters
     public readonly struct QueueFormatter<T, TFormatter> : IFormatter<Queue<T>?>
         where TFormatter : struct, IFormatter<T>
     {
-        public void Serialize(ref Writer writer, in Queue<T>? value)
+        public void Serialize(ref FastSerializerWriter writer, in Queue<T>? value)
         {
             writer.WriteUnmanaged(value?.Count ?? -1);
             if (value is null)
@@ -21,7 +21,7 @@ namespace CathodeAnode.FastSerializer.Formatters
             }
         }
 
-        public void Deserialize(ref Reader reader, ref Queue<T>? value)
+        public void Deserialize(ref FastSerializerReader reader, ref Queue<T>? value)
         {
             int count = reader.ReadUnmanaged<int>();
             if (count == -1)

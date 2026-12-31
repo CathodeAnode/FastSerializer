@@ -6,7 +6,7 @@ namespace CathodeAnode.FastSerializer.Formatters
     public readonly struct StackFormatter<T, TFormatter> : IFormatter<Stack<T>?>
         where TFormatter : struct, IFormatter<T>
     {
-        public void Serialize(ref Writer writer, in Stack<T>? value)
+        public void Serialize(ref FastSerializerWriter writer, in Stack<T>? value)
         {
             writer.WriteUnmanaged(value?.Count ?? -1);
             if (value is null)
@@ -23,7 +23,7 @@ namespace CathodeAnode.FastSerializer.Formatters
             }
         }
 
-        public void Deserialize(ref Reader reader, ref Stack<T>? value)
+        public void Deserialize(ref FastSerializerReader reader, ref Stack<T>? value)
         {
             int count = reader.ReadUnmanaged<int>();
             if (count == -1)

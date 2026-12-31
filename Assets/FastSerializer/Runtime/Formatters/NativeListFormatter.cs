@@ -10,7 +10,7 @@ namespace CathodeAnode.FastSerializer.Formatters
     {
         /// <exception cref="InvalidOperationException">The list has not been created.</exception>
         /// <exception cref="FastSerializerException">The element count and list data do not fit in the remaining buffer.</exception>
-        public void Serialize(ref Writer writer, in NativeList<TElement> value)
+        public void Serialize(ref FastSerializerWriter writer, in NativeList<TElement> value)
         {
             if (!value.IsCreated)
             {
@@ -24,7 +24,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         /// <remarks>The caller chooses the allocator and remains responsible for disposing the list.</remarks>
         /// <exception cref="InvalidOperationException">The list has not been created.</exception>
         /// <exception cref="FastSerializerException">The element count is negative or the input is incomplete.</exception>
-        public unsafe void Deserialize(ref Reader reader, ref NativeList<TElement> value)
+        public unsafe void Deserialize(ref FastSerializerReader reader, ref NativeList<TElement> value)
         {
             if (!value.IsCreated)
             {
@@ -48,7 +48,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         where T : unmanaged
         where TFormatter : struct, IFormatter<T>
     {
-        public void Serialize(ref Writer writer, in NativeList<T> value)
+        public void Serialize(ref FastSerializerWriter writer, in NativeList<T> value)
         {
             if (!value.IsCreated)
             {
@@ -58,7 +58,7 @@ namespace CathodeAnode.FastSerializer.Formatters
             new ArrayFormatter<T, TFormatter>().Serialize(ref writer, value.AsArray().AsReadOnlySpan());
         }
 
-        public void Deserialize(ref Reader reader, ref NativeList<T> value)
+        public void Deserialize(ref FastSerializerReader reader, ref NativeList<T> value)
         {
             if (!value.IsCreated)
             {

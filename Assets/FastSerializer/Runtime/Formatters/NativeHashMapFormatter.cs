@@ -10,7 +10,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         where TKeyFormatter : struct, IFormatter<TKey>
         where TValueFormatter : struct, IFormatter<TValue>
     {
-        public void Serialize(ref Writer writer, in NativeHashMap<TKey, TValue> value)
+        public void Serialize(ref FastSerializerWriter writer, in NativeHashMap<TKey, TValue> value)
         {
             if (!value.IsCreated)
             {
@@ -25,7 +25,7 @@ namespace CathodeAnode.FastSerializer.Formatters
             }
         }
 
-        public void Deserialize(ref Reader reader, ref NativeHashMap<TKey, TValue> value)
+        public void Deserialize(ref FastSerializerReader reader, ref NativeHashMap<TKey, TValue> value)
         {
             if (!value.IsCreated)
             {

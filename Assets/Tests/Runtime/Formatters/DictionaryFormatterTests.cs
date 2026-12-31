@@ -12,14 +12,14 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         {
             DictionaryFormatter<int, long> formatter = default;
             Dictionary<int, long> source = new() { [1] = 2, [3] = 4 };
-            Writer writer = new(stackalloc byte[128]);
+            FastSerializerWriter writer = new(stackalloc byte[128]);
             formatter.Serialize(ref writer, source);
             formatter.Serialize(ref writer, new Dictionary<int, long>());
             formatter.Serialize(ref writer, null);
 
             Dictionary<int, long> destination = new() { [7] = 8 };
             Dictionary<int, long> original = destination;
-            Reader reader = new(writer.WrittenSpan);
+            FastSerializerReader reader = new(writer.WrittenSpan);
 
             formatter.Deserialize(ref reader, ref destination);
             Assert.AreSame(original, destination);
@@ -61,7 +61,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         [Test]
         public void RejectsDuplicateKeys()
         {
-            Writer writer = new(stackalloc byte[32]);
+            FastSerializerWriter writer = new(stackalloc byte[32]);
             writer.WriteUnmanaged(2);
             writer.WriteUnmanaged(new KeyValuePair<int, int>(1, 2));
             writer.WriteUnmanaged(new KeyValuePair<int, int>(1, 3));

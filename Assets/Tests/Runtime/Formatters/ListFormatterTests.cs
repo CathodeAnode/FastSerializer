@@ -44,7 +44,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
 
             List<int> original = new(8) { -1 };
             List<int> destination = original;
-            Reader reader = new(expectedBytes);
+            FastSerializerReader reader = new(expectedBytes);
             new ListFormatter<int>().Deserialize(ref reader, ref destination);
 
             Assert.AreSame(original, destination);

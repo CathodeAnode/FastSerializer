@@ -12,8 +12,8 @@ namespace CathodeAnode.FastSerializer.Tests
 
     internal static class SerializerAssert
     {
-        public delegate void ReaderAction(ref Reader reader);
-        public delegate void WriterAction(ref Writer writer);
+        public delegate void ReaderAction(ref FastSerializerReader reader);
+        public delegate void WriterAction(ref FastSerializerWriter writer);
 
         private const byte Leading = 0x5A;
         private const byte Trailing = 0xA5;
@@ -25,18 +25,18 @@ namespace CathodeAnode.FastSerializer.Tests
         public static byte[] Write<TFormatter, T>(T value, int maxBytes = 1024)
             where TFormatter : struct, IFormatter<T>
         {
-            Writer writer = new(new byte[maxBytes]);
+            FastSerializerWriter writer = new(new byte[maxBytes]);
             default(TFormatter).Serialize(ref writer, in value);
             return writer.WrittenSpan.ToArray();
         }
 
         public static T RoundTrip<T>(T value, Action<T, T> equal = null, int maxBytes = 1024)
         {
-            Writer writer = new(new byte[maxBytes]);
-            Serializer.Serialize(ref writer, in value);
-            Reader reader = new(writer.WrittenSpan);
+            FastSerializerWriter writer = new(new byte[maxBytes]);
+            FastSerializer.Serialize(ref writer, in value);
+            FastSerializerReader reader = new(writer.WrittenSpan);
             T actual = default;
-            Serializer.Deserialize(ref reader, ref actual);
+            FastSerializer.Deserialize(ref reader, ref actual);
             AssertEqual(value, actual, equal);
             Assert.AreEqual(0, reader.Remaining);
             return actual;
@@ -45,7 +45,7 @@ namespace CathodeAnode.FastSerializer.Tests
         public static T RoundTrip<TFormatter, T>(T value, T destination = default, Action<T, T> equal = null, int maxBytes = 1024)
             where TFormatter : struct, IFormatter<T>
         {
-            Reader reader = new(Write<TFormatter, T>(value, maxBytes));
+            FastSerializerReader reader = new(Write<TFormatter, T>(value, maxBytes));
             default(TFormatter).Deserialize(ref reader, ref destination);
             AssertEqual(value, destination, equal);
             Assert.AreEqual(0, reader.Remaining);
@@ -55,12 +55,12 @@ namespace CathodeAnode.FastSerializer.Tests
         public static T RoundTripFramed<TFormatter, T>(T value, T destination = default, Action<T, T> equal = null, int maxBytes = 1024)
             where TFormatter : struct, IFormatter<T>
         {
-            Writer writer = new(new byte[maxBytes]);
+            FastSerializerWriter writer = new(new byte[maxBytes]);
             writer.WriteUnmanaged(Leading);
             default(TFormatter).Serialize(ref writer, in value);
             writer.WriteUnmanaged(Trailing);
 
-            Reader reader = new(writer.WrittenSpan);
+            FastSerializerReader reader = new(writer.WrittenSpan);
             Assert.AreEqual(Leading, reader.ReadUnmanaged<byte>());
             default(TFormatter).Deserialize(ref reader, ref destination);
             AssertEqual(value, destination, equal);
@@ -78,9 +78,9 @@ namespace CathodeAnode.FastSerializer.Tests
             {
                 Span<byte> slice = buffer.AsSpan(0, size + 1);
                 slice.Fill(Fill);
-                Writer writer = new(slice);
+                FastSerializerWriter writer = new(slice);
                 writer.WriteUnmanaged(Leading);
-                Throws<FastSerializerException>(ref writer, (ref Writer w) => default(TFormatter).Serialize(ref w, in value));
+                Throws<FastSerializerException>(ref writer, (ref FastSerializerWriter w) => default(TFormatter).Serialize(ref w, in value));
                 Assert.AreEqual(1, writer.WrittenCount);
                 Assert.AreEqual(Leading, slice[0]);
                 for (int i = 1; i < slice.Length; i++)
@@ -104,10 +104,10 @@ namespace CathodeAnode.FastSerializer.Tests
             where TFormatter : struct, IFormatter<T>
         {
             T original = dirty;
-            Reader reader = new(input);
+            FastSerializerReader reader = new(input);
             FastSerializerException error = Throws<FastSerializerException>(
                 ref reader,
-                (ref Reader r) => default(TFormatter).Deserialize(ref r, ref dirty));
+                (ref FastSerializerReader r) => default(TFormatter).Deserialize(ref r, ref dirty));
             if (intact != null)
             {
                 intact(dirty);
@@ -119,7 +119,7 @@ namespace CathodeAnode.FastSerializer.Tests
             return error;
         }
 
-        public static TEx Throws<TEx>(ref Reader reader, ReaderAction action)
+        public static TEx Throws<TEx>(ref FastSerializerReader reader, ReaderAction action)
             where TEx : Exception
         {
             try
@@ -134,7 +134,7 @@ namespace CathodeAnode.FastSerializer.Tests
             return null;
         }
 
-        public static TEx Throws<TEx>(ref Writer writer, WriterAction action)
+        public static TEx Throws<TEx>(ref FastSerializerWriter writer, WriterAction action)
             where TEx : Exception
         {
             try
@@ -153,7 +153,7 @@ namespace CathodeAnode.FastSerializer.Tests
             where TEx : Exception
         {
             byte[] snapshot = (byte[])buffer.Clone();
-            Writer writer = new(buffer);
+            FastSerializerWriter writer = new(buffer);
             TEx error = Throws<TEx>(ref writer, action);
             CollectionAssert.AreEqual(snapshot, buffer);
             if (expectedParam != null && error is ArgumentException argError)

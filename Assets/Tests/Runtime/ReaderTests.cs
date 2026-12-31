@@ -8,10 +8,10 @@ namespace CathodeAnode.FastSerializer.Tests
         [Test]
         public void NegativeByteCountRejectsCountWithoutAdvancing()
         {
-            Reader reader = new(stackalloc byte[4]);
+            FastSerializerReader reader = new(stackalloc byte[4]);
             ArgumentOutOfRangeException error = SerializerAssert.Throws<ArgumentOutOfRangeException>(
                 ref reader,
-                (ref Reader r) => r.ReadBytes(-1));
+                (ref FastSerializerReader r) => r.ReadBytes(-1));
 
             Assert.AreEqual("count", error.ParamName);
             Assert.AreEqual(0, reader.Consumed);
@@ -21,11 +21,11 @@ namespace CathodeAnode.FastSerializer.Tests
         [TestCase(4_294_967_297L)]
         public void TruncatedInputReportsByteCountsWithoutAdvancing(long count)
         {
-            Reader reader = new(new byte[] { 1, 2, 3, 4 });
+            FastSerializerReader reader = new(new byte[] { 1, 2, 3, 4 });
             reader.ReadBytes(1);
             FastSerializerException error = SerializerAssert.Throws<FastSerializerException>(
                 ref reader,
-                (ref Reader r) => r.ReadBytes(count));
+                (ref FastSerializerReader r) => r.ReadBytes(count));
 
             StringAssert.Contains($"{count} bytes", error.Message);
             StringAssert.Contains("3 remain", error.Message);
@@ -37,7 +37,7 @@ namespace CathodeAnode.FastSerializer.Tests
         public void ReadBytesReturnsOnlyRequestedSlice()
         {
             byte[] source = { 1, 2, 3, 4 };
-            Reader reader = new(source);
+            FastSerializerReader reader = new(source);
             reader.ReadBytes(1);
             ReadOnlySpan<byte> bytes = reader.ReadBytes(2);
             source[1] = 42;
@@ -53,7 +53,7 @@ namespace CathodeAnode.FastSerializer.Tests
             const int Value = -100;
             byte[] valueBytes = BitConverter.GetBytes(Value);
             byte[] source = { 42, valueBytes[0], valueBytes[1], valueBytes[2], valueBytes[3], 1, 2 };
-            Reader reader = new(source);
+            FastSerializerReader reader = new(source);
 
             Assert.AreEqual((byte)42, reader.ReadUnmanaged<byte>());
             Assert.AreEqual(Value, reader.ReadUnmanaged<int>());
@@ -65,7 +65,7 @@ namespace CathodeAnode.FastSerializer.Tests
         [Test]
         public void ReadZeroOnEmptyBufferReturnsEmpty()
         {
-            Reader reader = new(ReadOnlySpan<byte>.Empty);
+            FastSerializerReader reader = new(ReadOnlySpan<byte>.Empty);
             Assert.IsTrue(reader.ReadBytes(0).IsEmpty);
             Assert.AreEqual(0, reader.Consumed);
             Assert.AreEqual(0, reader.Remaining);

@@ -8,7 +8,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         where TList : unmanaged, INativeList<TElement>
         where TElement : unmanaged
     {
-        public unsafe void Serialize(ref Writer writer, in TList value)
+        public unsafe void Serialize(ref FastSerializerWriter writer, in TList value)
         {
             // Pin the actual list. Calling ElementAt on the readonly parameter would copy it.
             fixed (TList* list = &value)
@@ -27,7 +27,7 @@ namespace CathodeAnode.FastSerializer.Formatters
             }
         }
 
-        public unsafe void Deserialize(ref Reader reader, ref TList value)
+        public unsafe void Deserialize(ref FastSerializerReader reader, ref TList value)
         {
             int count = reader.ReadUnmanaged<int>();
             if (count < 0 || count > value.Capacity)
@@ -55,7 +55,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         where T : unmanaged
         where TFormatter : struct, IFormatter<T>
     {
-        public unsafe void Serialize(ref Writer writer, in TList value)
+        public unsafe void Serialize(ref FastSerializerWriter writer, in TList value)
         {
             fixed (TList* list = &value)
             {
@@ -68,7 +68,7 @@ namespace CathodeAnode.FastSerializer.Formatters
             }
         }
 
-        public void Deserialize(ref Reader reader, ref TList value)
+        public void Deserialize(ref FastSerializerReader reader, ref TList value)
         {
             int count = reader.ReadUnmanaged<int>();
             if (count < 0 || count > value.Capacity)

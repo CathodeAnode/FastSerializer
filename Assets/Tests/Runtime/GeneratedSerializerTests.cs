@@ -93,7 +93,7 @@ namespace CathodeAnode.FastSerializer.Tests
                     Optional = 15
                 };
                 source.Name.AppendRawByte((byte)'A');
-                Writer writer = new(Buffer.AsSpan());
+                FastSerializerWriter writer = new(Buffer.AsSpan());
                 GeneratedSnapshot.Serialize(ref writer, in source);
 
                 GeneratedSnapshot destination = new()
@@ -102,7 +102,7 @@ namespace CathodeAnode.FastSerializer.Tests
                     Samples = Destination
                 };
                 destination.Point.SetLocalState(7);
-                Reader reader = new(writer.WrittenSpan);
+                FastSerializerReader reader = new(writer.WrittenSpan);
                 GeneratedSnapshot.Deserialize(ref reader, ref destination);
                 Result.Value = new JobResult
                 {
@@ -153,13 +153,13 @@ namespace CathodeAnode.FastSerializer.Tests
                 Values = new Dictionary<int, int> { [6] = 7 },
                 Optional = 8
             };
-            Writer writer = new(stackalloc byte[128]);
-            Serializer.Serialize(ref writer, source);
+            FastSerializerWriter writer = new(stackalloc byte[128]);
+            FastSerializer.Serialize(ref writer, source);
 
             List<int> scores = new() { 100 };
             GeneratedMessage destination = new() { Scores = scores };
-            Reader reader = new(writer.WrittenSpan);
-            Serializer.Deserialize(ref reader, ref destination);
+            FastSerializerReader reader = new(writer.WrittenSpan);
+            FastSerializer.Deserialize(ref reader, ref destination);
 
             Assert.AreEqual(source.Text, destination.Text);
             Assert.AreEqual(-1, destination.Point.X);
@@ -175,12 +175,12 @@ namespace CathodeAnode.FastSerializer.Tests
         [Test]
         public void ReadsNullAndCreatesMissingInstances()
         {
-            Writer writer = new(stackalloc byte[64]);
+            FastSerializerWriter writer = new(stackalloc byte[64]);
             GeneratedMessage.Serialize(ref writer, null);
             GeneratedMessage.Serialize(ref writer, new GeneratedMessage { Text = "new" });
 
             GeneratedMessage destination = new();
-            Reader reader = new(writer.WrittenSpan);
+            FastSerializerReader reader = new(writer.WrittenSpan);
             GeneratedMessage.Deserialize(ref reader, ref destination);
             Assert.IsNull(destination);
             GeneratedMessage.Deserialize(ref reader, ref destination);

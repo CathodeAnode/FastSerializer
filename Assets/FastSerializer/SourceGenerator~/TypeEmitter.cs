@@ -124,7 +124,7 @@ namespace CathodeAnode.FastSerializer.Generator
             {
                 string buf = $"__buf{batchIndex++}";
                 write.AppendLine($"global::System.Span<byte> {buf} = writer.ReserveBytes({leadingBytes});");
-                write.AppendLine($"{Runtime}.Writer.WriteAt({buf}, 0, true);");
+                write.AppendLine($"{Runtime}.FastSerializerWriter.WriteAt({buf}, 0, true);");
                 int offset = 1;
                 for (int i = 0; i < leadingPrimitives; i++)
                 {
@@ -211,13 +211,13 @@ namespace CathodeAnode.FastSerializer.Generator
             string access = $"value.{Identifier(entry.Member.Name)}";
             if (entry.Member is IFieldSymbol)
             {
-                write.AppendLine($"{Runtime}.Writer.WriteAt({buf}, {offset}, in {access});");
+                write.AppendLine($"{Runtime}.FastSerializerWriter.WriteAt({buf}, {offset}, in {access});");
             }
             else
             {
                 string local = $"__{entry.Member.Name}";
                 write.AppendLine($"var {local} = {access};");
-                write.AppendLine($"{Runtime}.Writer.WriteAt({buf}, {offset}, in {local});");
+                write.AppendLine($"{Runtime}.FastSerializerWriter.WriteAt({buf}, {offset}, in {local});");
             }
         }
 
@@ -225,7 +225,7 @@ namespace CathodeAnode.FastSerializer.Generator
         {
             string access = $"value.{Identifier(entry.Member.Name)}";
             string typeName = TypeClassifier.FullName(entry.Type);
-            read.AppendLine($"{access} = {Runtime}.Reader.ReadAt<{typeName}>({buf}, {offset});");
+            read.AppendLine($"{access} = {Runtime}.FastSerializerReader.ReadAt<{typeName}>({buf}, {offset});");
         }
 
         private static int GetKnownByteSize(ITypeSymbol type)
@@ -255,13 +255,13 @@ namespace CathodeAnode.FastSerializer.Generator
                 partial {{kind}} {{Identifier(type.Name)}}
                 {
                     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-                    public static void Serialize(ref {{Runtime}}.Writer writer, in {{valueType}} value)
+                    public static void Serialize(ref {{Runtime}}.FastSerializerWriter writer, in {{valueType}} value)
                     {
                 {{Indent(write, 8)}}
                     }
 
                     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-                    public static void Deserialize(ref {{Runtime}}.Reader reader, ref {{valueType}} value)
+                    public static void Deserialize(ref {{Runtime}}.FastSerializerReader reader, ref {{valueType}} value)
                     {
                 {{Indent(read, 8)}}
                     }
@@ -270,13 +270,13 @@ namespace CathodeAnode.FastSerializer.Generator
                     public readonly struct Formatter : {{Runtime}}.IFormatter<{{valueType}}>
                     {
                         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-                        public void Serialize(ref {{Runtime}}.Writer writer, in {{valueType}} value)
+                        public void Serialize(ref {{Runtime}}.FastSerializerWriter writer, in {{valueType}} value)
                         {
                             {{name}}.Serialize(ref writer, in value);
                         }
 
                         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-                        public void Deserialize(ref {{Runtime}}.Reader reader, ref {{valueType}} value)
+                        public void Deserialize(ref {{Runtime}}.FastSerializerReader reader, ref {{valueType}} value)
                         {
                             {{name}}.Deserialize(ref reader, ref value);
                         }

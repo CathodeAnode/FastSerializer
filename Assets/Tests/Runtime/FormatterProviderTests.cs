@@ -17,28 +17,28 @@ namespace CathodeAnode.FastSerializer.Tests
 
         private readonly struct ScoreFormatter : IFormatter<Score>
         {
-            public void Serialize(ref Writer writer, in Score value) => writer.WriteUnmanaged((byte)value.Value);
-            public void Deserialize(ref Reader reader, ref Score value) => value.Value = reader.ReadUnmanaged<byte>();
+            public void Serialize(ref FastSerializerWriter writer, in Score value) => writer.WriteUnmanaged((byte)value.Value);
+            public void Deserialize(ref FastSerializerReader reader, ref Score value) => value.Value = reader.ReadUnmanaged<byte>();
         }
 
         private sealed class OffsetFormatter : IFormatter<CustomValue>
         {
             private readonly int _offset;
             public OffsetFormatter(int offset) => _offset = offset;
-            public void Serialize(ref Writer writer, in CustomValue value) => writer.WriteUnmanaged(value.Text.Length + _offset);
-            public void Deserialize(ref Reader reader, ref CustomValue value) => value.Text = new string('x', reader.ReadUnmanaged<int>() - _offset);
+            public void Serialize(ref FastSerializerWriter writer, in CustomValue value) => writer.WriteUnmanaged(value.Text.Length + _offset);
+            public void Deserialize(ref FastSerializerReader reader, ref CustomValue value) => value.Text = new string('x', reader.ReadUnmanaged<int>() - _offset);
         }
 
         private readonly struct BoxFormatter<T> : IFormatter<Box<T>> where T : unmanaged
         {
-            public void Serialize(ref Writer writer, in Box<T> value) { }
-            public void Deserialize(ref Reader reader, ref Box<T> value) { }
+            public void Serialize(ref FastSerializerWriter writer, in Box<T> value) { }
+            public void Deserialize(ref FastSerializerReader reader, ref Box<T> value) { }
         }
 
         private readonly struct CustomFormatter : IFormatter<List<ManagedElement>>
         {
-            public void Serialize(ref Writer writer, in List<ManagedElement> value) { }
-            public void Deserialize(ref Reader reader, ref List<ManagedElement> value) { }
+            public void Serialize(ref FastSerializerWriter writer, in List<ManagedElement> value) { }
+            public void Deserialize(ref FastSerializerReader reader, ref List<ManagedElement> value) { }
         }
 
         [Test]
@@ -91,13 +91,13 @@ namespace CathodeAnode.FastSerializer.Tests
             FormatterProvider.Register(new ScoreFormatter());
 
             List<Score> scores = new() { new Score { Value = 42 } };
-            Writer writer = new(stackalloc byte[sizeof(int) + 1]);
-            Serializer.Serialize(ref writer, scores);
+            FastSerializerWriter writer = new(stackalloc byte[sizeof(int) + 1]);
+            FastSerializer.Serialize(ref writer, scores);
             Assert.AreEqual(5, writer.WrittenCount);
 
-            Reader reader = new(writer.WrittenSpan);
+            FastSerializerReader reader = new(writer.WrittenSpan);
             scores.Clear();
-            Serializer.Deserialize(ref reader, ref scores);
+            FastSerializer.Deserialize(ref reader, ref scores);
             Assert.AreEqual(42, scores[0].Value);
             Assert.AreEqual(0, reader.Remaining);
         }
@@ -109,9 +109,9 @@ namespace CathodeAnode.FastSerializer.Tests
             FormatterProvider.Register(new OffsetFormatter(10));
 
             List<CustomValue> items = new() { new CustomValue { Text = "xxx" } };
-            Writer writer = new(stackalloc byte[8]);
-            Serializer.Serialize(ref writer, items);
-            Reader reader = new(writer.WrittenSpan);
+            FastSerializerWriter writer = new(stackalloc byte[8]);
+            FastSerializer.Serialize(ref writer, items);
+            FastSerializerReader reader = new(writer.WrittenSpan);
             Assert.AreEqual(1, reader.ReadUnmanaged<int>());
             Assert.AreEqual(13, reader.ReadUnmanaged<int>());
             Assert.AreEqual(0, reader.Remaining);

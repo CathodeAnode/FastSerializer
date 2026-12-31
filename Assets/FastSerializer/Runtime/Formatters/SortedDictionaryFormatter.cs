@@ -8,7 +8,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         where TKeyFormatter : struct, IFormatter<TKey>
         where TValueFormatter : struct, IFormatter<TValue>
     {
-        public void Serialize(ref Writer writer, in SortedDictionary<TKey, TValue>? value)
+        public void Serialize(ref FastSerializerWriter writer, in SortedDictionary<TKey, TValue>? value)
         {
             writer.WriteUnmanaged(value?.Count ?? -1);
             if (value is null)
@@ -25,7 +25,7 @@ namespace CathodeAnode.FastSerializer.Formatters
             }
         }
 
-        public void Deserialize(ref Reader reader, ref SortedDictionary<TKey, TValue>? value)
+        public void Deserialize(ref FastSerializerReader reader, ref SortedDictionary<TKey, TValue>? value)
         {
             int count = reader.ReadUnmanaged<int>();
             if (count == -1)

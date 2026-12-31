@@ -57,9 +57,9 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
                 Points = new[] { new GeneratedPoint { Excluded = 12 } }
             };
 
-            Writer writer = new(stackalloc byte[512]);
+            FastSerializerWriter writer = new(stackalloc byte[512]);
             CollectionData.Serialize(ref writer, source);
-            Reader reader = new(writer.WrittenSpan);
+            FastSerializerReader reader = new(writer.WrittenSpan);
             CollectionData.Deserialize(ref reader, ref destination);
 
             Assert.AreEqual(0, reader.Remaining);
@@ -79,16 +79,16 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             Assert.AreEqual(0, destination.Origin.Value.Excluded);
             Assert.AreEqual("hi", destination.Labels[0].ToString());
 
-            Writer dynamicWriter = new(stackalloc byte[512]);
+            FastSerializerWriter dynamicWriter = new(stackalloc byte[512]);
             dynamicWriter.WriteUnmanaged(true);
-            Serializer.Serialize(ref dynamicWriter, source.Names);
-            Serializer.Serialize(ref dynamicWriter, source.Groups);
-            Serializer.Serialize(ref dynamicWriter, source.Points);
-            Serializer.Serialize(ref dynamicWriter, source.Messages);
-            Serializer.Serialize(ref dynamicWriter, source.Lookup);
-            Serializer.Serialize(ref dynamicWriter, source.Optional);
-            Serializer.Serialize(ref dynamicWriter, source.Origin);
-            Serializer.Serialize(ref dynamicWriter, source.Labels);
+            FastSerializer.Serialize(ref dynamicWriter, source.Names);
+            FastSerializer.Serialize(ref dynamicWriter, source.Groups);
+            FastSerializer.Serialize(ref dynamicWriter, source.Points);
+            FastSerializer.Serialize(ref dynamicWriter, source.Messages);
+            FastSerializer.Serialize(ref dynamicWriter, source.Lookup);
+            FastSerializer.Serialize(ref dynamicWriter, source.Optional);
+            FastSerializer.Serialize(ref dynamicWriter, source.Origin);
+            FastSerializer.Serialize(ref dynamicWriter, source.Labels);
             CollectionAssert.AreEqual(writer.WrittenSpan.ToArray(), dynamicWriter.WrittenSpan.ToArray());
         }
 
@@ -116,9 +116,9 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
                 Writable = storage.AsMemory(3, 2)
             };
 
-            Writer writer = new(stackalloc byte[512]);
+            FastSerializerWriter writer = new(stackalloc byte[512]);
             Sequences.Serialize(ref writer, source);
-            Reader reader = new(writer.WrittenSpan);
+            FastSerializerReader reader = new(writer.WrittenSpan);
             Sequences.Deserialize(ref reader, ref destination);
 
             Assert.AreEqual(0, reader.Remaining);

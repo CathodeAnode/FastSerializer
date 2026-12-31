@@ -6,7 +6,7 @@ namespace CathodeAnode.FastSerializer.Formatters
     public readonly struct LinkedListFormatter<T, TFormatter> : IFormatter<LinkedList<T>?>
         where TFormatter : struct, IFormatter<T>
     {
-        public void Serialize(ref Writer writer, in LinkedList<T>? value)
+        public void Serialize(ref FastSerializerWriter writer, in LinkedList<T>? value)
         {
             writer.WriteUnmanaged(value?.Count ?? -1);
             if (value is null)
@@ -21,7 +21,7 @@ namespace CathodeAnode.FastSerializer.Formatters
             }
         }
 
-        public void Deserialize(ref Reader reader, ref LinkedList<T>? value)
+        public void Deserialize(ref FastSerializerReader reader, ref LinkedList<T>? value)
         {
             int count = reader.ReadUnmanaged<int>();
             if (count == -1)

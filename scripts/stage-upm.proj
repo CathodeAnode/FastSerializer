@@ -7,13 +7,18 @@
     <Recompile Condition="'$(Recompile)' == ''">true</Recompile>
   </PropertyGroup>
 
-  <Target Name="Recompile" Condition="'$(Recompile)' == 'true'">
+  <Target Name="BuildGenerator">
+    <MSBuild Projects="$(MSBuildThisFileDirectory)build-generator.proj"
+             Properties="Recompile=false" />
+  </Target>
+
+  <Target Name="Recompile" DependsOnTargets="BuildGenerator" Condition="'$(Recompile)' == 'true'">
     <Exec Command="unity recompile &quot;$(RepoRoot)&quot;"
           WorkingDirectory="$(RepoRoot)"
           StandardOutputImportance="high" />
   </Target>
 
-  <Target Name="StageUpm" DependsOnTargets="Recompile">
+  <Target Name="StageUpm" DependsOnTargets="BuildGenerator;Recompile">
     <RemoveDir Directories="$(OutputDir)" />
 
     <ItemGroup>

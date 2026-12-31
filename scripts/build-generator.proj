@@ -1,0 +1,20 @@
+<Project DefaultTargets="BuildGenerator">
+  <PropertyGroup>
+    <RepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</RepoRoot>
+    <GeneratorProject>$(RepoRoot)/Assets/FastSerializer/SourceGenerator~/CathodeAnode.FastSerializer.Generator.csproj</GeneratorProject>
+    <Configuration Condition="'$(Configuration)' == ''">Release</Configuration>
+    <Recompile Condition="'$(Recompile)' == ''">true</Recompile>
+  </PropertyGroup>
+
+  <Target Name="BuildGenerator">
+    <Exec Command="dotnet build &quot;$(GeneratorProject)&quot; -c $(Configuration)"
+          WorkingDirectory="$(RepoRoot)"
+          StandardOutputImportance="high" />
+  </Target>
+
+  <Target Name="Recompile" AfterTargets="BuildGenerator" Condition="'$(Recompile)' == 'true'">
+    <Exec Command="unity recompile &quot;$(RepoRoot)&quot;"
+          WorkingDirectory="$(RepoRoot)"
+          StandardOutputImportance="high" />
+  </Target>
+</Project>

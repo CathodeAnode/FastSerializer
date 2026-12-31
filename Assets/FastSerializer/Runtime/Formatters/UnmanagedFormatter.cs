@@ -8,13 +8,13 @@ namespace CathodeAnode.FastSerializer.Formatters
         where T : unmanaged
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Serialize(ref Writer writer, in T value)
+        public void Serialize(ref FastSerializerWriter writer, in T value)
         {
             writer.WriteUnmanaged(in value);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Deserialize(ref Reader reader, ref T value)
+        public void Deserialize(ref FastSerializerReader reader, ref T value)
         {
             value = reader.ReadUnmanaged<T>();
         }

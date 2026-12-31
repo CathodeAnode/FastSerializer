@@ -34,11 +34,11 @@ namespace CathodeAnode.FastSerializer.Tests
         public void ShortBuffersThrowWithoutMutating()
         {
             byte[] dest = { 1, 2, 3 };
-            SerializerAssert.Throws<FastSerializerException>(dest, (ref Writer w) => Serializer.Serialize(ref w, 42));
+            SerializerAssert.Throws<FastSerializerException>(dest, (ref FastSerializerWriter w) => FastSerializer.Serialize(ref w, 42));
 
             int value = 123;
-            Reader reader = new(dest);
-            SerializerAssert.Throws<FastSerializerException>(ref reader, (ref Reader r) => Serializer.Deserialize(ref r, ref value));
+            FastSerializerReader reader = new(dest);
+            SerializerAssert.Throws<FastSerializerException>(ref reader, (ref FastSerializerReader r) => FastSerializer.Deserialize(ref r, ref value));
             Assert.AreEqual(123, value);
         }
     }

@@ -8,7 +8,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         where T : unmanaged
         where TFormatter : struct, IFormatter<T>
     {
-        public void Serialize(ref Writer writer, in NativeReference<T> value)
+        public void Serialize(ref FastSerializerWriter writer, in NativeReference<T> value)
         {
             if (!value.IsCreated)
             {
@@ -18,7 +18,7 @@ namespace CathodeAnode.FastSerializer.Formatters
             default(TFormatter).Serialize(ref writer, value.Value);
         }
 
-        public void Deserialize(ref Reader reader, ref NativeReference<T> value)
+        public void Deserialize(ref FastSerializerReader reader, ref NativeReference<T> value)
         {
             if (!value.IsCreated)
             {

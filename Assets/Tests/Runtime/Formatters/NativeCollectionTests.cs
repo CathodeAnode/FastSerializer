@@ -83,7 +83,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
                     data.Queue.Enqueue(8);
                     data.Bits.Set(10, true);
 
-                    Writer writer = new(Buffer.AsSpan());
+                    FastSerializerWriter writer = new(Buffer.AsSpan());
                     NativeData.Serialize(ref writer, in data);
 
                     data.Fixed.Clear();
@@ -102,26 +102,42 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
                     data.Lookup.Clear();
                     data.Labels.Clear();
 
-                    Reader reader = new(writer.WrittenSpan);
+                    FastSerializerReader reader = new(writer.WrittenSpan);
                     NativeData.Deserialize(ref reader, ref data);
 
                     int mask = 0;
-                    if (reader.Remaining == 0) { mask |= 1 << 0; }
-                    if (data.Fixed[0] == 11) { mask |= 1 << 1; }
-                    if (data.Text[0] == 65) { mask |= 1 << 2; }
-                    if (data.Array[1] == 13) { mask |= 1 << 3; }
-                    if (data.Slice[0] == 17) { mask |= 1 << 4; }
-                    if (data.Map[1] == 12) { mask |= 1 << 5; }
-                    if (data.ParallelMap[2] == 14) { mask |= 1 << 6; }
-                    if (data.Set.Contains(5)) { mask |= 1 << 7; }
-                    if (data.ParallelSet.Contains(6)) { mask |= 1 << 8; }
-                    if (data.Queue.Count == 2 && data.Queue.Dequeue() == 7 && data.Queue.Dequeue() == 8) { mask |= 1 << 9; }
-                    if (data.Number.Value == 10) { mask |= 1 << 10; }
-                    if (data.Bits.IsSet(10)) { mask |= 1 << 11; }
-                    if (data.Points[0].X == 100 && data.Points[0].Excluded == 0) { mask |= 1 << 12; }
-                    if (data.Words[0].Length == 1 && data.Words[0][0] == 65) { mask |= 1 << 13; }
-                    if (data.Labels[0][0] == 65) { mask |= 1 << 14; }
-                    if (data.Lookup[data.Text].Y == 200 && data.Lookup[data.Text].Excluded == 0) { mask |= 1 << 15; }
+                    if (reader.Remaining == 0)
+                    { mask |= 1 << 0; }
+                    if (data.Fixed[0] == 11)
+                    { mask |= 1 << 1; }
+                    if (data.Text[0] == 65)
+                    { mask |= 1 << 2; }
+                    if (data.Array[1] == 13)
+                    { mask |= 1 << 3; }
+                    if (data.Slice[0] == 17)
+                    { mask |= 1 << 4; }
+                    if (data.Map[1] == 12)
+                    { mask |= 1 << 5; }
+                    if (data.ParallelMap[2] == 14)
+                    { mask |= 1 << 6; }
+                    if (data.Set.Contains(5))
+                    { mask |= 1 << 7; }
+                    if (data.ParallelSet.Contains(6))
+                    { mask |= 1 << 8; }
+                    if (data.Queue.Count == 2 && data.Queue.Dequeue() == 7 && data.Queue.Dequeue() == 8)
+                    { mask |= 1 << 9; }
+                    if (data.Number.Value == 10)
+                    { mask |= 1 << 10; }
+                    if (data.Bits.IsSet(10))
+                    { mask |= 1 << 11; }
+                    if (data.Points[0].X == 100 && data.Points[0].Excluded == 0)
+                    { mask |= 1 << 12; }
+                    if (data.Words[0].Length == 1 && data.Words[0][0] == 65)
+                    { mask |= 1 << 13; }
+                    if (data.Labels[0][0] == 65)
+                    { mask |= 1 << 14; }
+                    if (data.Lookup[data.Text].Y == 200 && data.Lookup[data.Text].Excluded == 0)
+                    { mask |= 1 << 15; }
                     PassedMask.Value = mask;
                 }
                 finally
@@ -162,38 +178,38 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         {
             NativeArray<int> uncreated = default;
             byte[] bytes = BitConverter.GetBytes(2);
-            Reader reader = new(bytes);
+            FastSerializerReader reader = new(bytes);
             SerializerAssert.Throws<InvalidOperationException>(
                 ref reader,
-                (ref Reader r) => Serializer.Deserialize(ref r, ref uncreated));
+                (ref FastSerializerReader r) => FastSerializer.Deserialize(ref r, ref uncreated));
 
             using NativeArray<int> destination = new(1, Allocator.Temp);
             NativeArray<int> target = destination;
             target[0] = 99;
-            reader = new Reader(bytes);
+            reader = new FastSerializerReader(bytes);
             SerializerAssert.Throws<FastSerializerException>(
                 ref reader,
-                (ref Reader r) => Serializer.Deserialize(ref r, ref target));
+                (ref FastSerializerReader r) => FastSerializer.Deserialize(ref r, ref target));
             Assert.AreEqual(99, target[0]);
         }
 
         [Test]
         public void FixedTypesShareFormatAcrossCapacities()
         {
-            Writer writer = new(stackalloc byte[32]);
+            FastSerializerWriter writer = new(stackalloc byte[32]);
             FixedString32Bytes text = new("À🚀");
-            Serializer.Serialize(ref writer, text);
+            FastSerializer.Serialize(ref writer, text);
             FixedList32Bytes<byte> bytes = default;
-            Reader reader = new(writer.WrittenSpan);
-            Serializer.Deserialize(ref reader, ref bytes);
+            FastSerializerReader reader = new(writer.WrittenSpan);
+            FastSerializer.Deserialize(ref reader, ref bytes);
             Assert.AreEqual(0, reader.Remaining);
             Assert.AreEqual(text.Length, bytes.Length);
 
-            Writer copy = new(stackalloc byte[32]);
-            Serializer.Serialize(ref copy, bytes);
-            Reader input = new(copy.WrittenSpan);
+            FastSerializerWriter copy = new(stackalloc byte[32]);
+            FastSerializer.Serialize(ref copy, bytes);
+            FastSerializerReader input = new(copy.WrittenSpan);
             FixedString64Bytes widerText = new("previous value");
-            Serializer.Deserialize(ref input, ref widerText);
+            FastSerializer.Deserialize(ref input, ref widerText);
             Assert.AreEqual(0, input.Remaining);
             Assert.AreEqual(text.ToString(), widerText.ToString());
 
@@ -202,11 +218,11 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             {
                 ints.Add(ints.Length + 1);
             }
-            Writer intWriter = new(stackalloc byte[64]);
-            Serializer.Serialize(ref intWriter, ints);
+            FastSerializerWriter intWriter = new(stackalloc byte[64]);
+            FastSerializer.Serialize(ref intWriter, ints);
             FixedList128Bytes<int> widerInts = default;
-            Reader intReader = new(intWriter.WrittenSpan);
-            Serializer.Deserialize(ref intReader, ref widerInts);
+            FastSerializerReader intReader = new(intWriter.WrittenSpan);
+            FastSerializer.Deserialize(ref intReader, ref widerInts);
             Assert.AreEqual(0, intReader.Remaining);
             CollectionAssert.AreEqual(ints, widerInts);
         }
@@ -220,12 +236,12 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
                 new TestPoint { X = 3, Y = 4 }
             }, Allocator.Temp);
             NativeSlice<int> slice = new NativeSlice<TestPoint>(points).SliceWithStride<int>(sizeof(int));
-            Writer writer = new(stackalloc byte[12]);
-            Serializer.Serialize(ref writer, slice);
+            FastSerializerWriter writer = new(stackalloc byte[12]);
+            FastSerializer.Serialize(ref writer, slice);
 
             NativeSlice<int> target = new NativeSlice<TestPoint>(points).SliceWithStride<int>(0);
-            Reader reader = new(writer.WrittenSpan);
-            Serializer.Deserialize(ref reader, ref target);
+            FastSerializerReader reader = new(writer.WrittenSpan);
+            FastSerializer.Deserialize(ref reader, ref target);
             Assert.AreEqual(2, points[0].X);
             Assert.AreEqual(4, points[1].X);
             Assert.AreEqual(2, points[0].Y);
@@ -242,13 +258,13 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             using NativeBitArray source = new(length, Allocator.Temp);
             using NativeBitArray destination = new(2, Allocator.Temp);
             source.Set(length - 1, true);
-            Writer writer = new(stackalloc byte[32]);
-            Serializer.Serialize(ref writer, source);
+            FastSerializerWriter writer = new(stackalloc byte[32]);
+            FastSerializer.Serialize(ref writer, source);
             Assert.AreEqual(4 + (length + 7) / 8, writer.WrittenCount);
 
             NativeBitArray target = destination;
-            Reader reader = new(writer.WrittenSpan);
-            Serializer.Deserialize(ref reader, ref target);
+            FastSerializerReader reader = new(writer.WrittenSpan);
+            FastSerializer.Deserialize(ref reader, ref target);
             Assert.AreEqual(length, target.Length);
             Assert.AreEqual(0, reader.Remaining);
             for (int i = 0; i < length; i++)

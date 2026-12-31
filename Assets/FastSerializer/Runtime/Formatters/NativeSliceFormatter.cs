@@ -9,7 +9,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         where TFormatter : struct, IFormatter<T>
     {
         // A slice may select a single field from each element of a larger struct.
-        public void Serialize(ref Writer writer, in NativeSlice<T> value)
+        public void Serialize(ref FastSerializerWriter writer, in NativeSlice<T> value)
         {
             if (value.Stride == 0)
             {
@@ -23,7 +23,7 @@ namespace CathodeAnode.FastSerializer.Formatters
             }
         }
 
-        public void Deserialize(ref Reader reader, ref NativeSlice<T> value)
+        public void Deserialize(ref FastSerializerReader reader, ref NativeSlice<T> value)
         {
             if (value.Stride == 0)
             {

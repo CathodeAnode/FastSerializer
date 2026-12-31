@@ -8,7 +8,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         where T : unmanaged, IEquatable<T>
         where TFormatter : struct, IFormatter<T>
     {
-        public void Serialize(ref Writer writer, in NativeHashSet<T> value)
+        public void Serialize(ref FastSerializerWriter writer, in NativeHashSet<T> value)
         {
             if (!value.IsCreated)
             {
@@ -22,7 +22,7 @@ namespace CathodeAnode.FastSerializer.Formatters
             }
         }
 
-        public void Deserialize(ref Reader reader, ref NativeHashSet<T> value)
+        public void Deserialize(ref FastSerializerReader reader, ref NativeHashSet<T> value)
         {
             if (!value.IsCreated)
             {

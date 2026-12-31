@@ -14,7 +14,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         /// <exception cref="FastSerializerException">The element count and array data do not fit in the remaining buffer.</exception>
         [ExcludeFromBurstCompatTesting("Managed array")]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Serialize(ref Writer writer, in TElement[] value)
+        public void Serialize(ref FastSerializerWriter writer, in TElement[] value)
         {
             if (value is null)
             {
@@ -26,7 +26,7 @@ namespace CathodeAnode.FastSerializer.Formatters
 
         /// <exception cref="FastSerializerException">The element count and span data do not fit in the remaining buffer.</exception>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public unsafe void Serialize(ref Writer writer, ReadOnlySpan<TElement> value)
+        public unsafe void Serialize(ref FastSerializerWriter writer, ReadOnlySpan<TElement> value)
         {
             int count = value.Length;
             long payloadBytes = (long)count * sizeof(TElement);
@@ -65,7 +65,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         /// <exception cref="FastSerializerException">The element count is negative or the input is incomplete.</exception>
         [ExcludeFromBurstCompatTesting("Managed array")]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public unsafe void Deserialize(ref Reader reader, [AllowNull] ref TElement[] value)
+        public unsafe void Deserialize(ref FastSerializerReader reader, [AllowNull] ref TElement[] value)
         {
             int count = reader.ReadUnmanaged<int>();
             if (count < 0)
@@ -95,7 +95,7 @@ namespace CathodeAnode.FastSerializer.Formatters
     public readonly struct ArrayFormatter<T, TFormatter> : IFormatter<T[]>
         where TFormatter : struct, IFormatter<T>
     {
-        public void Serialize(ref Writer writer, in T[] value)
+        public void Serialize(ref FastSerializerWriter writer, in T[] value)
         {
             if (value is null)
             {
@@ -105,7 +105,7 @@ namespace CathodeAnode.FastSerializer.Formatters
             Serialize(ref writer, value.AsSpan());
         }
 
-        public void Serialize(ref Writer writer, ReadOnlySpan<T> value)
+        public void Serialize(ref FastSerializerWriter writer, ReadOnlySpan<T> value)
         {
             TFormatter formatter = default;
             writer.WriteUnmanaged(value.Length);
@@ -115,7 +115,7 @@ namespace CathodeAnode.FastSerializer.Formatters
             }
         }
 
-        public void Deserialize(ref Reader reader, [AllowNull] ref T[] value)
+        public void Deserialize(ref FastSerializerReader reader, [AllowNull] ref T[] value)
         {
             int count = reader.ReadUnmanaged<int>();
             if (count < 0)

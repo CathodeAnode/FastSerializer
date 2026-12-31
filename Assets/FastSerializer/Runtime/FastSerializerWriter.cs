@@ -6,14 +6,14 @@ using Unity.Collections;
 namespace CathodeAnode.FastSerializer
 {
     [GenerateTestsForBurstCompatibility]
-    public ref struct Writer
+    public ref struct FastSerializerWriter
     {
         private readonly Span<byte> _destination;
         private int _written;
 
         /// <summary>Starts writing at the beginning of the destination.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public Writer(Span<byte> destination)
+        public FastSerializerWriter(Span<byte> destination)
         {
             _destination = destination;
             _written = 0;

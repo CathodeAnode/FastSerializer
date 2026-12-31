@@ -5,12 +5,12 @@ namespace CathodeAnode.FastSerializer.Formatters
     public readonly struct ArraySegmentFormatter<T, TFormatter> : IFormatter<ArraySegment<T>>
         where TFormatter : struct, IFormatter<T>
     {
-        public void Serialize(ref Writer writer, in ArraySegment<T> value)
+        public void Serialize(ref FastSerializerWriter writer, in ArraySegment<T> value)
         {
             new ArrayFormatter<T, TFormatter>().Serialize(ref writer, value.AsSpan());
         }
 
-        public void Deserialize(ref Reader reader, ref ArraySegment<T> value)
+        public void Deserialize(ref FastSerializerReader reader, ref ArraySegment<T> value)
         {
             int count = reader.ReadUnmanaged<int>();
             if (count < 0)

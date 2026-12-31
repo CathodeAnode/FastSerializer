@@ -40,12 +40,12 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         public void ReadsNativeArraySpanIntoManagedArray()
         {
             using NativeArray<int> source = new(new[] { 4, -5 }, Allocator.Temp);
-            Writer writer = new(stackalloc byte[3 * sizeof(int)]);
+            FastSerializerWriter writer = new(stackalloc byte[3 * sizeof(int)]);
             ArrayFormatter<int> formatter = default;
             formatter.Serialize(ref writer, source.AsReadOnlySpan());
 
             int[] destination = Array.Empty<int>();
-            Reader reader = new(writer.WrittenSpan);
+            FastSerializerReader reader = new(writer.WrittenSpan);
             formatter.Deserialize(ref reader, ref destination);
 
             CollectionAssert.AreEqual(new[] { 4, -5 }, destination);
@@ -58,7 +58,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             byte[] buffer = new byte[sizeof(int) + sizeof(long)];
             SerializerAssert.Throws<FastSerializerException>(
                 buffer,
-                (ref Writer w) =>
+                (ref FastSerializerWriter w) =>
                 {
                     long first = 42;
                     ReadOnlySpan<long> huge = MemoryMarshal.CreateReadOnlySpan(ref first, 536_870_913);
@@ -67,7 +67,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
 
             SerializerAssert.Throws<ArgumentNullException>(
                 new byte[] { 1, 2, 3, 4 },
-                (ref Writer w) => new ArrayFormatter<int>().Serialize(ref w, null),
+                (ref FastSerializerWriter w) => new ArrayFormatter<int>().Serialize(ref w, null),
                 "value");
         }
 
@@ -77,13 +77,13 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         public void ReadsListIntoArrayAndReusesMatchingLength(int destinationLength)
         {
             List<short> source = new() { 1, -2, 1 };
-            Writer writer = new(stackalloc byte[sizeof(int) + 3 * sizeof(short) + 1]);
+            FastSerializerWriter writer = new(stackalloc byte[sizeof(int) + 3 * sizeof(short) + 1]);
             new ListFormatter<short>().Serialize(ref writer, source);
             writer.WriteUnmanaged((byte)42);
 
             short[] original = new short[destinationLength];
             short[] destination = original;
-            Reader reader = new(writer.WrittenSpan);
+            FastSerializerReader reader = new(writer.WrittenSpan);
             new ArrayFormatter<short>().Deserialize(ref reader, ref destination);
 
             CollectionAssert.AreEqual(source, destination);
@@ -110,11 +110,11 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
         [Test]
         public void RejectsIncompleteCountBeforeAdvancing()
         {
-            Reader reader = new(new byte[sizeof(int) - 1]);
+            FastSerializerReader reader = new(new byte[sizeof(int) - 1]);
             int[] destination = null;
             SerializerAssert.Throws<FastSerializerException>(
                 ref reader,
-                (ref Reader r) => new ArrayFormatter<int>().Deserialize(ref r, ref destination));
+                (ref FastSerializerReader r) => new ArrayFormatter<int>().Deserialize(ref r, ref destination));
             Assert.AreEqual(0, reader.Consumed);
             Assert.IsNull(destination);
         }

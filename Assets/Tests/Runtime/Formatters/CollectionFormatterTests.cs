@@ -18,7 +18,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             byte[] bytes = SerializerAssert.Write<ArrayFormatter<int>, int[]>(new[] { 5, 9 });
             LinkedList<int> original = new(new[] { 99 });
             LinkedList<int> destination = original;
-            Reader reader = new(bytes);
+            FastSerializerReader reader = new(bytes);
             new CollectionFormatter<LinkedList<int>, int>().Deserialize(ref reader, ref destination);
 
             Assert.AreSame(original, destination);
@@ -32,7 +32,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
             LinkedList<int> source = new(new[] { 2, 2, -4 });
             byte[] bytes = SerializerAssert.Write<CollectionFormatter<LinkedList<int>, int>, LinkedList<int>>(source);
             int[] destination = Array.Empty<int>();
-            Reader reader = new(bytes);
+            FastSerializerReader reader = new(bytes);
             new ArrayFormatter<int>().Deserialize(ref reader, ref destination);
 
             CollectionAssert.AreEqual(source, destination);
@@ -53,7 +53,7 @@ namespace CathodeAnode.FastSerializer.Tests.Formatters
 
             SerializerAssert.Throws<ArgumentNullException>(
                 new byte[] { 1, 2, 3, 4 },
-                (ref Writer w) => new CollectionFormatter<List<int>, int>().Serialize(ref w, null),
+                (ref FastSerializerWriter w) => new CollectionFormatter<List<int>, int>().Serialize(ref w, null),
                 "value");
         }
 

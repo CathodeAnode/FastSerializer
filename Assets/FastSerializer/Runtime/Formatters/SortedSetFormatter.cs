@@ -6,7 +6,7 @@ namespace CathodeAnode.FastSerializer.Formatters
     public readonly struct SortedSetFormatter<T, TFormatter> : IFormatter<SortedSet<T>?>
         where TFormatter : struct, IFormatter<T>
     {
-        public void Serialize(ref Writer writer, in SortedSet<T>? value)
+        public void Serialize(ref FastSerializerWriter writer, in SortedSet<T>? value)
         {
             writer.WriteUnmanaged(value?.Count ?? -1);
             if (value is null)
@@ -21,7 +21,7 @@ namespace CathodeAnode.FastSerializer.Formatters
             }
         }
 
-        public void Deserialize(ref Reader reader, ref SortedSet<T>? value)
+        public void Deserialize(ref FastSerializerReader reader, ref SortedSet<T>? value)
         {
             int count = reader.ReadUnmanaged<int>();
             if (count == -1)

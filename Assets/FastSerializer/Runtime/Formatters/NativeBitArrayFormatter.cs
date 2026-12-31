@@ -6,7 +6,7 @@ namespace CathodeAnode.FastSerializer.Formatters
     [GenerateTestsForBurstCompatibility]
     public readonly struct NativeBitArrayFormatter : IFormatter<NativeBitArray>
     {
-        public void Serialize(ref Writer writer, in NativeBitArray value)
+        public void Serialize(ref FastSerializerWriter writer, in NativeBitArray value)
         {
             if (!value.IsCreated)
             {
@@ -24,7 +24,7 @@ namespace CathodeAnode.FastSerializer.Formatters
             }
         }
 
-        public void Deserialize(ref Reader reader, ref NativeBitArray value)
+        public void Deserialize(ref FastSerializerReader reader, ref NativeBitArray value)
         {
             if (!value.IsCreated)
             {

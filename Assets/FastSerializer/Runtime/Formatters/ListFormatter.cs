@@ -13,7 +13,7 @@ namespace CathodeAnode.FastSerializer.Formatters
 
         /// <exception cref="FastSerializerException">The element count and list data do not fit in the remaining buffer.</exception>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public unsafe void Serialize(ref Writer writer, in List<TElement>? value)
+        public unsafe void Serialize(ref FastSerializerWriter writer, in List<TElement>? value)
         {
             if (value is null)
             {
@@ -31,7 +31,7 @@ namespace CathodeAnode.FastSerializer.Formatters
                 MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(value)).CopyTo(bytes.Slice(sizeof(int)));
             }
 #else
-            Writer.WriteAt(bytes, 0, in count);
+            FastSerializerWriter.WriteAt(bytes, 0, in count);
             if (count <= 0)
             {
                 return;
@@ -69,7 +69,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         /// <summary>Reuses the list and its capacity when possible. A count of -1 restores null.</summary>
         /// <exception cref="FastSerializerException">The count is below -1 or the input is incomplete.</exception>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public unsafe void Deserialize(ref Reader reader, ref List<TElement>? value)
+        public unsafe void Deserialize(ref FastSerializerReader reader, ref List<TElement>? value)
         {
             int count = reader.ReadUnmanaged<int>();
             if (count == -1)
@@ -137,7 +137,7 @@ namespace CathodeAnode.FastSerializer.Formatters
     public readonly struct ListFormatter<T, TFormatter> : IFormatter<List<T>?>
         where TFormatter : struct, IFormatter<T>
     {
-        public void Serialize(ref Writer writer, in List<T>? value)
+        public void Serialize(ref FastSerializerWriter writer, in List<T>? value)
         {
             writer.WriteUnmanaged(value?.Count ?? -1);
             if (value is null)
@@ -152,7 +152,7 @@ namespace CathodeAnode.FastSerializer.Formatters
             }
         }
 
-        public void Deserialize(ref Reader reader, ref List<T>? value)
+        public void Deserialize(ref FastSerializerReader reader, ref List<T>? value)
         {
             int count = reader.ReadUnmanaged<int>();
             if (count == -1)

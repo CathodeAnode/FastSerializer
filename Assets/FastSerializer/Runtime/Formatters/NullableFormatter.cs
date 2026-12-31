@@ -10,7 +10,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         where T : unmanaged
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public unsafe void Serialize(ref Writer writer, in Nullable<T> value)
+        public unsafe void Serialize(ref FastSerializerWriter writer, in Nullable<T> value)
         {
             if (!value.HasValue)
             {
@@ -34,7 +34,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Deserialize(ref Reader reader, ref Nullable<T> value)
+        public void Deserialize(ref FastSerializerReader reader, ref Nullable<T> value)
         {
             if (!reader.ReadUnmanaged<bool>())
             {
@@ -51,7 +51,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         where TFormatter : struct, IFormatter<T>
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Serialize(ref Writer writer, in T? value)
+        public void Serialize(ref FastSerializerWriter writer, in T? value)
         {
             writer.WriteUnmanaged(value.HasValue);
             if (value.HasValue)
@@ -61,7 +61,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Deserialize(ref Reader reader, ref T? value)
+        public void Deserialize(ref FastSerializerReader reader, ref T? value)
         {
             if (!reader.ReadUnmanaged<bool>())
             {

@@ -12,7 +12,7 @@ namespace CathodeAnode.FastSerializer.Formatters
     {
         /// <exception cref="ArgumentNullException"><paramref name="value"/> is <see langword="null"/>.</exception>
         /// <exception cref="FastSerializerException">The count and data do not fit in the remaining buffer.</exception>
-        public unsafe void Serialize(ref Writer writer, in TCollection value)
+        public unsafe void Serialize(ref FastSerializerWriter writer, in TCollection value)
         {
             if (value is null)
             {
@@ -54,7 +54,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         /// </remarks>
         /// <exception cref="FastSerializerException">The element count is negative or the input is incomplete.</exception>
         /// <exception cref="NotSupportedException">The collection does not support clearing or adding elements.</exception>
-        public unsafe void Deserialize(ref Reader reader, [AllowNull] ref TCollection value)
+        public unsafe void Deserialize(ref FastSerializerReader reader, [AllowNull] ref TCollection value)
         {
             int count = reader.ReadUnmanaged<int>();
             if (count < 0)

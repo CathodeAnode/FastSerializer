@@ -8,7 +8,7 @@ namespace CathodeAnode.FastSerializer.Formatters
     public readonly struct Utf16StringFormatter : IFormatter<string?>
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public unsafe void Serialize(ref Writer writer, in string? value)
+        public unsafe void Serialize(ref FastSerializerWriter writer, in string? value)
         {
             if (value is null)
             {
@@ -42,7 +42,7 @@ namespace CathodeAnode.FastSerializer.Formatters
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public unsafe void Deserialize(ref Reader reader, ref string? value)
+        public unsafe void Deserialize(ref FastSerializerReader reader, ref string? value)
         {
             int length = reader.ReadUnmanaged<int>();
 

@@ -12,15 +12,21 @@ FastSerializer requires Unity **6000.3.31f1** or newer. The package declares **U
 3. Enter the URL and choose **Add**:
 
 ```text
-https://github.com/CathodeAnode/FastSerializer.git?path=Assets/FastSerializer#upm
+https://github.com/CathodeAnode/FastSerializer.git#upm
+```
+
+The URL above installs the latest release. To install a specific version, replace upm at the end of the URL with `upm-v<version>`:
+
+```text
+https://github.com/CathodeAnode/FastSerializer.git#upm-v0.1.0
 ```
 
 ## Local copy
 
-Copy the `Assets/FastSerializer` directory into your project at `Packages/com.cathodeanode.fastserializer`. Include the `Analyzers` folder, the generator DLL, and their `.meta` files so Unity loads the source generator.
+If you cannot use the Git URL, clone the `upm` branch:
 
-In your project, create a folder called `com.cathodeanode.fastserializer` inside `Packages`. Then, copy the contents of `Assets/FastSerialzer` into the newly created folder.
+```sh
+git clone --branch upm --depth 1 https://github.com/CathodeAnode/FastSerializer.git
+```
 
-## Assembly definitions
-
-Scripts in the default Unity assembly need no assembly definition changes. If your scripts use an assembly definition, add `CathodeAnode.FastSerializer` to its **Assembly References**. The runtime assembly references `Unity.Collections` and `Unity.Burst`; add `Unity.Collections` to your own assembly definition when your scripts use native collection types directly.
+Then copy its contents to your Unity project's `Packages/com.cathodeanode.fastserializer` (you'll need to create the `com.cathodeanode.fastserializer` folder).

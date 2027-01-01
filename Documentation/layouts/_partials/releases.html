@@ -1,0 +1,12 @@
+{{/* Sort numerically so 0.10.0 comes after 0.9.0. */}}
+{{ $releases := slice }}
+{{ range site.Sections }}
+  {{ if not (findRE "^[0-9]+[.][0-9]+[.][0-9]+$" .Section) }}
+    {{ errorf "Expected a major.minor.patch folder under content/, found %q" .Section }}
+  {{ else }}
+    {{ $parts := split .Section "." }}
+    {{ $key := printf "%012d.%012d.%012d" (int (index $parts 0)) (int (index $parts 1)) (int (index $parts 2)) }}
+    {{ $releases = $releases | append (dict "key" $key "page" .) }}
+  {{ end }}
+{{ end }}
+{{ return (sort $releases "key" "desc") }}

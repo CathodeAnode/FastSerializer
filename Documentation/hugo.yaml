@@ -1,0 +1,64 @@
+baseURL: /
+locale: en-us
+title: FastSerializer
+module:
+    imports:
+        - path: github.com/imfing/hextra
+markup:
+    highlight:
+        noClasses: false
+menu:
+    main:
+        - { name: Docs, pageRef: /0.1.0/, weight: 1 }
+        - { name: "0.1.0", identifier: releases, weight: 3 }
+        - { name: "0.1.0", parent: releases, pageRef: /0.1.0/, weight: 1 }
+        - { name: Search, weight: 4, params: { type: search } }
+        - {
+              name: GitHub,
+              url: "https://github.com/CathodeAnode/FastSerializer",
+              weight: 5,
+              params: { icon: github },
+          }
+params:
+    page:
+        displayPagination: false
+    navbar:
+        displayLogo: false
+    footer:
+        displayCopyright: false
+    editURL:
+        enable: true
+        base: https://github.com/CathodeAnode/FastSerializer/edit/main/Documentation/content
+
+# Keep earlier links working after reorganizing the first release.
+cascade:
+    - target: { path: "/0.1.0/overview" }
+      aliases: [/docs/]
+    - target: { path: "/0.1.0/getting-started/quick-start" }
+      aliases: [/0.1.0/get-started/, /docs/get-started/]
+    - target: { path: "/0.1.0/guides/memory" }
+      aliases: [/0.1.0/memory/, /docs/memory/]
+    - target: { path: "/0.1.0/guides/models" }
+      aliases: [/0.1.0/models/, /docs/models/, /0.1.0/getting-started/models/]
+    - target: { path: "/0.1.0/guides/custom-formatters" }
+      aliases: [/0.1.0/models/custom/, /docs/models/custom/, /docs/custom/]
+    - target: { path: "/0.1.0/guides/types" }
+      aliases: [/0.1.0/models/types/, /docs/models/types/, /0.1.0/getting-started/types/]
+    - target: { path: "/0.1.0/guides/native" }
+      aliases: [/0.1.0/native/, /docs/native/]
+    - target: { path: "/0.1.0/reference" }
+      aliases: [/docs/reference/]
+    - target: { path: "/0.1.0/reference/cursors" }
+      aliases: [/docs/reference/cursors/, /docs/cursors/]
+    - target: { path: "/0.1.0/reference/errors" }
+      aliases: [/docs/reference/errors/, /docs/errors/]
+    - target: { path: "/0.1.0/reference/formatters" }
+      aliases: [/docs/reference/formatters/, /docs/formatters/]
+    - target: { path: "/0.1.0/reference/provider" }
+      aliases: [/docs/reference/provider/]
+    - target: { path: "/0.1.0/reference/serializer" }
+      aliases: [/docs/reference/serializer/, /docs/serializer/]
+    - target: { path: "/0.1.0/guides/streams" }
+      aliases: [/0.1.0/streams/, /docs/streams/]
+    - target: { path: "/0.1.0/guides/versioning" }
+      aliases: [/0.1.0/versioning/, /docs/versioning/]

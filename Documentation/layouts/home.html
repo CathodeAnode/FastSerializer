@@ -1,0 +1,11 @@
+{{- $latest := (index (partialCached "releases.html" .) 0).page -}}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{{ site.Title }}</title>
+  <link rel="canonical" href="{{ $latest.Permalink }}">
+  <meta http-equiv="refresh" content="0; url={{ $latest.RelPermalink }}">
+</head>
+<body><a href="{{ $latest.RelPermalink }}">{{ site.Title }} {{ $latest.Section }}</a></body>
+</html>

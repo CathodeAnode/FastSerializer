@@ -11,7 +11,7 @@ FastSerializer is a binary serializer for Unity. It generates formatters for `[F
 
 {{< cards cols="2" >}}
   {{< card link="getting-started/installation/" title="Installation" icon="download" subtitle="Add the package through Package Manager or copy it locally." >}}
-  {{< card link="getting-started/quick-start/" title="Quick start" icon="play" subtitle="Save and load a model in a few lines of C#." >}}
+  {{< card link="getting-started/quick-start/" title="Quick start" icon="play" subtitle="Define a struct, serialize it, and deserialize it back in C#." >}}
   {{< card link="guides/" title="Guides" icon="book-open" subtitle="Models, supported types, buffers, streams, native data and Burst." >}}
   {{< card link="reference/" title="API reference" icon="code" subtitle="Serializers, cursors, generated API, formatters and errors." >}}
 {{< /cards >}}

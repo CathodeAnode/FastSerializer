@@ -2,9 +2,13 @@
 
 A fast binary serializer for Unity.
 
+> [!WARNING]
+> FastSerializer is currently in early development (`0.x`).
+> APIs may change between minor versions until `1.0.0`.
+
 ## Features
 
-- Burst and Job System compatible
+- Burst compatible
 - Reflectionless (IL2CPP-compatible)
 - Support for custom formatters
 
@@ -18,21 +22,11 @@ A fast binary serializer for Unity.
 
 1. Open **Window > Package Management > Package Manager**
 2. Click **+** and select **Add package from git URL...**
-3. Enter `https://github.com/CathodeAnode/FastSerializer.git?path=Assets/FastSerializer`
+3. Enter `https://github.com/CathodeAnode/FastSerializer.git?path=Assets/FastSerializer#upm`
 
-### Manually
+## Documentation
 
-Copy `Assets/FastSerializer` to `Packages/com.cathodeanode.fastserializer` in your project.
-
-## Quick Start
-
-```csharp
-// Usage example will be added when there's something to show
-```
-
-## Stability
-
-FastSerializer is currently in early development (`0.x`). APIs may change between minor versions until `1.0.0`.
+Full documentation, including the quick start guide, is at [fastserializer.cathodeanode.ca](https://fastserializer.cathodeanode.ca).
 
 ## Changelog
 

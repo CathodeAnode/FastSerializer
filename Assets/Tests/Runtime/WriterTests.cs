@@ -1,10 +1,108 @@
 using System;
 using NUnit.Framework;
+using Unity.Burst;
+using Unity.Collections;
+using Unity.Jobs;
 
 namespace CathodeAnode.FastSerializer.Tests
 {
     public class WriterTests
     {
+        [BurstCompile(CompileSynchronously = true)]
+        private struct AppendJob : IJob
+        {
+            public NativeList<byte> Buffer;
+            public NativeReference<bool> RanWithBurst;
+
+            public void Execute()
+            {
+                bool compiled = true;
+                SerializerAssert.MarkManaged(ref compiled);
+                RanWithBurst.Value = compiled;
+
+                FastSerializerWriter writer = new(Buffer);
+                GeneratedPoint point = new() { X = 42, Y = -123 };
+                GeneratedPoint.Serialize(ref writer, in point);
+                writer.WriteUnmanaged((byte)7);
+                writer.WriteBytes(writer.WrittenSpan.Slice(0, 1));
+            }
+        }
+
+        [Test]
+        public void AppendsAndGrowsCallerOwnedListInBurst()
+        {
+            using NativeList<byte> buffer = new(8, Allocator.TempJob);
+            using NativeReference<bool> compiled = new(Allocator.TempJob);
+            int prefixLength = buffer.Capacity;
+            buffer.ResizeUninitialized(prefixLength);
+            buffer.AsArray().AsSpan().Fill(0xCC);
+            new AppendJob { Buffer = buffer, RanWithBurst = compiled }.Schedule().Complete();
+
+            Assert.AreEqual(BurstCompiler.IsEnabled, compiled.Value);
+            Assert.AreEqual(prefixLength + 2 * sizeof(int) + 2, buffer.Length);
+            Assert.AreEqual(0xCC, buffer[prefixLength - 1]);
+            FastSerializerReader reader = new(buffer.AsArray().AsReadOnlySpan().Slice(prefixLength));
+            Assert.AreEqual(42, reader.ReadUnmanaged<int>());
+            Assert.AreEqual(-123, reader.ReadUnmanaged<int>());
+            Assert.AreEqual(7, reader.ReadUnmanaged<byte>());
+            Assert.AreEqual(0xCC, reader.ReadUnmanaged<byte>());
+        }
+
+#if ENABLE_UNITY_COLLECTIONS_CHECKS
+        [Test]
+        public void GrowthInvalidatesExistingNativeArrayViews()
+        {
+            using NativeList<byte> buffer = new(8, Allocator.TempJob);
+            FastSerializerWriter writer = new(buffer);
+            writer.ReserveBytes(writer.Remaining).Clear();
+            NativeArray<byte> view = buffer.AsArray();
+            Assert.IsTrue(writer.ReserveBytes(0).IsEmpty);
+            Assert.AreEqual(0, view[0]);
+            writer.WriteUnmanaged(42);
+
+            Assert.Catch<InvalidOperationException>(() => _ = view[0]);
+        }
+#endif
+
+        [Test]
+        public void AppendsFromItsOwnStorageAcrossReallocations()
+        {
+            using NativeList<byte> buffer = new(8, Allocator.Temp);
+            FastSerializerWriter writer = new(buffer);
+            writer.ReserveBytes(writer.Remaining).Fill(0xAA);
+            buffer.ElementAt(1) = 42;
+            int length = writer.WrittenCount;
+            writer.WriteBytes(writer.WrittenSpan.Slice(1, 3));
+            Assert.AreEqual(42, buffer[length]);
+            Assert.AreEqual(0xAA, buffer[length + 2]);
+            writer.ReserveBytes(writer.Remaining).Fill(0);
+            writer.WriteUnmanaged(in writer.WrittenSpan[1]);
+            Assert.AreEqual(42, buffer[buffer.Length - 1]);
+        }
+
+        [Test]
+        public void ListLengthTracksEachWriteAndRejectsOverflow()
+        {
+            using NativeList<byte> buffer = new(8, Allocator.Temp);
+            buffer.Add(1);
+            FastSerializerWriter writer = new(buffer);
+            Assert.AreEqual(1, writer.WrittenCount);
+            Assert.AreEqual(buffer.Capacity - 1, writer.Remaining);
+            writer.ReserveBytes(2L).Fill(2);
+            Assert.AreEqual(3, buffer.Length);
+            writer.WriteBytes(new byte[] { 3, 4 });
+            SerializerAssert.Throws<FastSerializerException>(ref writer, (ref FastSerializerWriter w) => w.ReserveBytes(int.MaxValue));
+            SerializerAssert.Throws<ArgumentOutOfRangeException>(ref writer, (ref FastSerializerWriter w) => w.ReserveBytes(-1));
+            Assert.AreEqual(5, buffer.Length);
+            CollectionAssert.AreEqual(new byte[] { 1, 2, 2, 3, 4 }, writer.WrittenSpan.ToArray());
+        }
+
+        [Test]
+        public void RejectsUncreatedNativeList()
+        {
+            Assert.Throws<InvalidOperationException>(() => new FastSerializerWriter(default(NativeList<byte>)));
+        }
+
         [Test]
         public void ReserveBytesReturnsWritableSliceAndAdvancesWriter()
         {

@@ -1,9 +1,41 @@
+using System;
+using System.Collections.Generic;
 using NUnit.Framework;
 
 namespace CathodeAnode.FastSerializer.Tests
 {
     public class SerializerTests
     {
+        [Test]
+        public void InstanceMatchesStaticLayoutAndReusesGeneratedDestination()
+        {
+            GeneratedMessage source = new()
+            {
+                Text = new string('é', 4096),
+                Point = new GeneratedPoint { X = 42, Y = -1 },
+                Scores = new List<int> { 1, 2, 3 },
+                Values = new Dictionary<int, int> { [4] = 5 },
+                Optional = 6
+            };
+            FastSerializerWriter writer = new(new byte[16384]);
+            FastSerializer.Serialize(ref writer, source);
+
+            using FastSerializer serializer = new(16);
+            ReadOnlySpan<byte> bytes = serializer.Serialize(source);
+            Assert.IsTrue(bytes.SequenceEqual(writer.WrittenSpan));
+            GeneratedMessage destination = serializer.Deserialize<GeneratedMessage>(bytes);
+            Assert.AreEqual(source.Text, destination.Text);
+            Assert.AreEqual(42, destination.Point.X);
+            Assert.AreEqual(5, destination.Values[4]);
+            Assert.AreEqual(6, destination.Optional);
+
+            List<int> scores = destination.Scores;
+            scores.Clear();
+            serializer.Deserialize(bytes, ref destination);
+            Assert.AreSame(scores, destination.Scores);
+            CollectionAssert.AreEqual(source.Scores, scores);
+        }
+
         [Test]
         public void RoundTripsUnmanagedValues()
         {

@@ -2,6 +2,7 @@
     "name": "CathodeAnode.FastSerializer",
     "rootNamespace": "CathodeAnode.FastSerializer",
     "references": [
+        "Unity.Burst",
         "Unity.Collections"
     ],
     "allowUnsafeCode": true,

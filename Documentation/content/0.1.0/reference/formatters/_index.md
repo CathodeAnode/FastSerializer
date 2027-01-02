@@ -10,12 +10,12 @@ cascade:
 
 All built-in formatters live in `CathodeAnode.FastSerializer.Formatters`. Each is a stateless `readonly struct` implementing [`IFormatter<T>`](../i-formatter.md).
 
-Formatters with both a raw and formatted variant select automatically:
+Some **collection** formatters have two variants:
 
-- Raw variants copy unmanaged values in native layout (including struct padding).
-- Formatted variants call a child formatter for each element, key, or value.
-- Automatic selection uses a bulk raw variant only when every child resolves to [`UnmanagedFormatter<T>`](unmanaged-formatter.md).
-- Raw and formatted variants have different byte layouts; use the same variant for writing and reading.
+- **Raw** (for example `ListFormatter<int>`): copies unmanaged elements directly, including struct padding.
+- **Formatted** (for example `ListFormatter<string, Utf8StringFormatter>`): calls a child formatter for each element.
+
+FastSerializer picks the raw variant automatically when every element, key, or value uses [`UnmanagedFormatter<T>`](unmanaged-formatter.md). The two variants write different bytes, so match them when calling formatters directly.
 
 ## Scalars and strings
 

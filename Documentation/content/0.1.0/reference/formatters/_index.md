@@ -1,8 +1,11 @@
 ---
 title: Built-in formatters
 weight: 110
-sidebar:
-    open: false
+cascade:
+    - target: { kind: page }
+      params:
+          sidebar:
+              exclude: true
 ---
 
 All built-in formatters live in `CathodeAnode.FastSerializer.Formatters`. Each is a stateless `readonly struct` implementing [`IFormatter<T>`](../i-formatter.md).

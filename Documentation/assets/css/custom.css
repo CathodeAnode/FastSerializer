@@ -1,0 +1,7 @@
+.hextra-sidebar-item:not(:has(+ .hextra-sidebar-children li)) .hextra-sidebar-collapsible-button {
+  display: none;
+}
+
+.hextra-sidebar-item:not(:has(+ .hextra-sidebar-children li)) a {
+  padding-inline-end: 0.5rem;
+}

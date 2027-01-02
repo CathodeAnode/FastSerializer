@@ -16,7 +16,7 @@ weight: 10
 
 Borrowed spans expire on the next write, `Clear` or `Dispose`. The serializer is not thread-safe. While a write is in progress, including stream callbacks or sequence enumeration, calling `Serialize`, `Write`, `SerializeStream`, `Clear` or `Dispose` on the same instance throws `InvalidOperationException`. After disposal, `Serialize`, `Write`, `SerializeStream`, `Deserialize` and `Clear` throw `ObjectDisposedException`.
 
-See [Memory reuse](../guides/memory.md) for buffer reuse patterns.
+See [Auto-resizing buffer](../guides/buffer.md) for a quick usage example.
 
 ## In-memory operations
 

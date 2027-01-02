@@ -16,8 +16,8 @@ toc: false
 ## Buffers and streams
 
 {{< cards cols="2" >}}
-  {{< card link="memory/" title="Memory reuse" icon="refresh" subtitle="Reuse buffers, destination objects and collection storage." >}}
-  {{< card link="streams/" title="Streams" icon="save" subtitle="Write one value or a sequence to a System.IO.Stream." >}}
+  {{< card link="buffer/" title="Auto-resizing buffer" icon="refresh" subtitle="Serialize into a pooled buffer and read bytes via WrittenSpan." >}}
+  {{< card link="streams/" title="Streams" icon="save" subtitle="Write values continuously to a System.IO.Stream." >}}
 {{< /cards >}}
 
 ## Format and platform

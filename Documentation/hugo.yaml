@@ -34,8 +34,10 @@ params:
 cascade:
     - target: { path: "/0.1.0/overview" }
       aliases: [/docs/]
-    - target: { path: "/0.1.0/getting-started/quick-start" }
-      aliases: [/0.1.0/get-started/, /docs/get-started/]
+    - target: { path: "/0.1.0/overview/installation" }
+      aliases: [/0.1.0/getting-started/installation/]
+    - target: { path: "/0.1.0/overview/getting-started" }
+      aliases: [/0.1.0/getting-started/, /0.1.0/getting-started/quick-start/, /0.1.0/get-started/, /docs/get-started/]
     - target: { path: "/0.1.0/guides/memory" }
       aliases: [/0.1.0/memory/, /docs/memory/]
     - target: { path: "/0.1.0/guides/models" }

@@ -33,20 +33,16 @@
     <Copy SourceFiles="@(DocumentationFiles)"
           DestinationFiles="@(DocumentationFiles->'$(OutputDir)/Documentation~/%(RecursiveDir)%(Filename)%(Extension)')" />
 
-    <Copy SourceFiles="$(RepoRoot)/README.md;$(RepoRoot)/CHANGELOG.md"
+    <Copy SourceFiles="$(RepoRoot)/README.md;$(RepoRoot)/CHANGELOG.md;$(RepoRoot)/LICENSE.md"
           DestinationFolder="$(OutputDir)" />
-    <Copy SourceFiles="$(RepoRoot)/LICENSE"
-          DestinationFiles="$(OutputDir)/LICENSE.md" />
 
-    <Copy SourceFiles="$(RepoRoot)/README.md.meta"
+    <ItemGroup>
+      <UpmMetaFiles Include="$(RepoRoot)/scripts/upm-meta/*.meta" />
+    </ItemGroup>
+
+    <Copy SourceFiles="@(UpmMetaFiles)"
           DestinationFolder="$(OutputDir)"
-          Condition="Exists('$(RepoRoot)/README.md.meta')" />
-    <Copy SourceFiles="$(RepoRoot)/CHANGELOG.md.meta"
-          DestinationFolder="$(OutputDir)"
-          Condition="Exists('$(RepoRoot)/CHANGELOG.md.meta')" />
-    <Copy SourceFiles="$(RepoRoot)/LICENSE.md.meta"
-          DestinationFolder="$(OutputDir)"
-          Condition="Exists('$(RepoRoot)/LICENSE.md.meta')" />
+          Condition="'@(UpmMetaFiles)' != ''" />
 
     <Message Importance="high" Text="Staged $(PackageName) -> $(OutputDir)" />
   </Target>

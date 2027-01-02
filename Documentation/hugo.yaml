@@ -40,7 +40,7 @@ cascade:
       aliases: [/0.1.0/getting-started/, /0.1.0/getting-started/quick-start/, /0.1.0/get-started/, /docs/get-started/]
     - target: { path: "/0.1.0/guides/memory" }
       aliases: [/0.1.0/memory/, /docs/memory/]
-    - target: { path: "/0.1.0/guides/models" }
+    - target: { path: "/0.1.0/guides/serializable-types" }
       aliases: [/0.1.0/models/, /docs/models/, /0.1.0/getting-started/models/]
     - target: { path: "/0.1.0/guides/custom-formatters" }
       aliases: [/0.1.0/models/custom/, /docs/models/custom/, /docs/custom/]

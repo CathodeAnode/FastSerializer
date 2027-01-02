@@ -6,10 +6,10 @@ sidebar:
 toc: false
 ---
 
-## Models and types
+## Types
 
 {{< cards cols="2" >}}
-  {{< card link="models/" title="Data models" icon="cube" subtitle="Choose members and layout for `[FastSerializable]` types." >}}
+  {{< card link="serializable-types/" title="Serializable types" icon="cube" subtitle="Choose members and layout for `[FastSerializable]` types." >}}
   {{< card link="types/" title="Supported types" icon="collection" subtitle="Check built-in formatters for C#, Unity and native types." >}}
 {{< /cards >}}
 

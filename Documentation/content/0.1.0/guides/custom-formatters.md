@@ -31,7 +31,7 @@ public partial class DocumentData
 `[FastFormatter]` is resolved at compile time:
 
 - The formatter must be a stateless concrete struct implementing `IFormatter<T>` for the exact member type (otherwise `FSG007` is reported).
-- Members with a custom formatter disable whole-struct blitting for their containing struct; see [blit eligibility](models.md#whole-struct-copies).
+- Members with a custom formatter disable whole-struct blitting for their containing struct; see [blit eligibility](serializable-types.md#whole-struct-copies).
 - Runtime registrations in `FormatterProvider` don't affect generated member formatters.
 
 ## Write a formatter

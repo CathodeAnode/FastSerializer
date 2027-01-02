@@ -62,5 +62,3 @@ cascade:
       aliases: [/docs/reference/serializer/, /docs/serializer/]
     - target: { path: "/0.1.0/guides/streams" }
       aliases: [/0.1.0/streams/, /docs/streams/]
-    - target: { path: "/0.1.0/guides/versioning" }
-      aliases: [/0.1.0/versioning/, /docs/versioning/]

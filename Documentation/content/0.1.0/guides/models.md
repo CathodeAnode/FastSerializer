@@ -41,8 +41,6 @@ Properties are written from their current value. On read, the generated code des
 Members are emitted in declaration order. Reordering, inserting or removing a member changes the binary layout and breaks existing saves.
 {{< /callout >}}
 
-[Version your format](versioning.md) before changing a model.
-
 ## Classes and structs
 
 Models must be top-level, non-generic, `partial`, and not abstract, static, a record or a `ref struct`.
@@ -88,10 +86,8 @@ Non-annotated unmanaged field types are copied as part of the struct layout; the
 `AllowBlit = false` is recursive. If an annotated struct contains another annotated struct that sets `AllowBlit = false`, the containing struct is also serialized member by member. Fields excluded from serialization by visibility, `readonly`, `[NonSerialized]` or `[field: NonSerialized]`, and members with `[FastFormatter]`, also prevent whole-struct copies.
 {{< /callout >}}
 
-See [struct padding](versioning.md#struct-padding) for the format implications.
-
 ## References and cycles
 
 Object identity is not encoded. If two members reference the same object, its contents are written twice, and loading into a new model creates two separate objects. Reference cycles are not supported and recurse without limit. Store an ID for each referenced object and reconnect references after loading.
 
-See [blit eligibility](#whole-struct-copies), [Save file compatibility](versioning.md) and the [generated API reference](../reference/generated.md).
+See [blit eligibility](#whole-struct-copies) and the [generated API reference](../reference/generated.md).

@@ -59,10 +59,9 @@ public static class SaveFile
 }
 ```
 
-Use `SaveFile.Write(path, player)` and `SaveFile.Read<PlayerSave>(path)`. The bytes contain no type names or member names, so a reader needs the same model layout. If the model can change between releases, [version the format](../guides/versioning.md) from the first release.
+Use `SaveFile.Write(path, player)` and `SaveFile.Read<PlayerSave>(path)`. The bytes contain no type names or member names, so a reader needs the same model layout.
 
 ## Next steps
 
-- [Choose an API](../guides/choosing-an-api.md) for managed code, custom layouts and Burst jobs.
 - [Define a model](../guides/models.md) and check [supported types](../guides/types.md).
 - [Write to a stream](../guides/streams.md) or [use native collections](../guides/native.md).

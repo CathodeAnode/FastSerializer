@@ -35,7 +35,7 @@ Structs have no presence flag and never allocate.
 
 ## Member order and layout
 
-Included members are emitted in declaration order. Reordering or inserting members changes the binary layout; see [Save file compatibility](../guides/versioning.md#binary-layout).
+Included members are emitted in declaration order. Reordering or inserting members changes the binary layout.
 
 - Fields are passed by `in` to their formatter on write and by `ref` directly on read.
 - Properties are written from their current value. On read, the setter is called once. For non-batched members, the generator starts from the current property value and passes the local to the formatter so it can reuse existing storage.

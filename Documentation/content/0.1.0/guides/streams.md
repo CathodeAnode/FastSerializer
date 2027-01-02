@@ -15,7 +15,7 @@ Suppose `scores` is an `int[]` containing `10`, `20` and `30`.
 | `serializer.Write(stream, scores)` | `3, 10, 20, 30` |
 | `serializer.SerializeStream(stream, scores)` | `10, 20, 30` |
 
-`SerializeStream` writes each item independently with no count or framing, so your reader needs to know how many items to expect. There is no built-in `DeserializeStream` — read items back with a [`FastSerializerReader`](../reference/cursors.md):
+`SerializeStream` writes each item independently with no count or framing, so your reader needs to know how many items to expect. There is no built-in `DeserializeStream`; read items back with a [`FastSerializerReader`](../reference/cursors.md):
 
 ```csharp
 using System.Collections.Generic;

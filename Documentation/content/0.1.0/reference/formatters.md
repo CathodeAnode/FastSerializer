@@ -79,7 +79,7 @@ Allocated native containers cannot be elements of built-in collection formatters
 
 | Formatter | Target and behavior |
 | --- | --- |
-| `FixedListFormatter<TList,TElement>` and `FixedListFormatter<TList,TElement,TFormatter>` | `TList : unmanaged, INativeList<TElement>` (including `FixedList*` and `FixedString*`, where `TElement` is `byte`). Inline storage — no creation or disposal. Writes `Int32` count + elements. Capacity is not encoded, so any destination that fits the saved count works. |
+| `FixedListFormatter<TList,TElement>` and `FixedListFormatter<TList,TElement,TFormatter>` | `TList : unmanaged, INativeList<TElement>` (including `FixedList*` and `FixedString*`, where `TElement` is `byte`). Inline storage, with no creation or disposal. Writes `Int32` count + elements. Capacity is not encoded, so any destination that fits the saved count works. |
 | `NativeArrayFormatter<T>` and `NativeArrayFormatter<T,TFormatter>` | `NativeArray<T>`. Writes `Int32` length + elements. Destination `Length` must match exactly (never resized). |
 | `NativeListFormatter<T>` and `NativeListFormatter<T,TFormatter>` | `NativeList<T>`. Writes `Int32` count + elements. Raw calls `ResizeUninitialized(count)`; formatted reuses existing items by index and grows as needed. |
 | `NativeSliceFormatter<T,TFormatter>` | `NativeSlice<T>` (must have `Stride != 0`). Writes `Int32` length + formatted elements. Destination `Length` must match exactly; preserves stride and elements outside the slice. |

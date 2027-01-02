@@ -3,7 +3,7 @@ title: Supported types
 weight: 30
 ---
 
-FastSerializer picks a formatter from the concrete declared type — no attributes or registration needed for built-in types. Interfaces and abstract types such as `IList<int>` or `object` are not resolved automatically.
+FastSerializer picks a formatter from the concrete declared type, with no attributes or registration needed for built-in types. Interfaces and abstract types such as `IList<int>` or `object` are not resolved automatically.
 
 ## C# types
 

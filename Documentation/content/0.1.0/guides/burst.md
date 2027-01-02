@@ -80,4 +80,4 @@ Hit.Deserialize(ref reader, ref hit);
 
 ## Choosing formatters
 
-Use concrete formatter structs (created with `new` or `default`) — not `FormatterProvider`. Some native formatters take child formatter type arguments; pass `UnmanagedFormatter<T>` for unmanaged element/key/value types. See [Built-in formatters](../reference/formatters.md#unity-collections) for the exact signatures and [Native collections](native.md) for allocation and length rules.
+Use concrete formatter structs (created with `new` or `default`), not `FormatterProvider`. Some native formatters take child formatter type arguments; pass `UnmanagedFormatter<T>` for unmanaged element/key/value types. See [Built-in formatters](../reference/formatters.md#unity-collections) for the exact signatures and [Native collections](native.md) for allocation and length rules.

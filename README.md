@@ -22,7 +22,7 @@ A fast binary serializer for Unity.
 
 1. Open **Window > Package Management > Package Manager**
 2. Click **+** and select **Add package from git URL...**
-3. Enter `https://github.com/CathodeAnode/FastSerializer.git?path=Assets/FastSerializer#upm`
+3. Enter `https://github.com/CathodeAnode/FastSerializer.git#upm`
 
 ## Documentation
 

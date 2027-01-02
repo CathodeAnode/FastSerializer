@@ -13,7 +13,7 @@ weight: 30
 - Any unmanaged type (same thing as above)
 - `string`
 - `T?` and `Nullable<T>`
-- `T[]` (non-nullable)
+- `T[]`
 - `ArraySegment<T>`
 - `Memory<T>`
 - `ReadOnlyMemory<T>`

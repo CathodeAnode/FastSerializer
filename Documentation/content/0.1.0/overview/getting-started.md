@@ -3,67 +3,44 @@ title: Getting started
 weight: 20
 ---
 
-Add `[FastSerializable]` to a top-level `partial` type and serialize it with a `FastSerializer` instance. The source generator adds the serialization methods when Unity compiles the scripts.
+Getting started with FastSerializer is really easy!
 
-## Save and load a model
+## Serialize and deserialize a model
 
 ```csharp
 using CathodeAnode.FastSerializer;
 using UnityEngine;
 
 [FastSerializable]
-public partial class PlayerSave
+public partial class UserRecord
 {
     public string Name = "";
-    public int Level;
+    public int Id;
 }
 
-public sealed class SaveExample : MonoBehaviour
+public sealed class Example : MonoBehaviour
 {
     private void Start()
     {
-        PlayerSave player = new PlayerSave { Name = "Ada", Level = 7 };
+        // Create the record
+        UserRecord record = new UserRecord { Name = "Joe", Id = 7 };
 
-        using FastSerializer serializer = new FastSerializer();
-        byte[] bytes = serializer.SerializeToArray(player);
-        PlayerSave restored = serializer.Deserialize<PlayerSave>(bytes);
+        // Serialize the record
+        byte[] bytes = FastSerializer.SerializeToArray(record);
 
-        Debug.Log($"{restored.Name} reached level {restored.Level}");
+        // Deserialize the record
+        UserRecord restored = FastSerializer.Deserialize<UserRecord>(bytes);
+
+        // Log the deserialized data.
+        // Will output as "Joe 7"
+        Debug.Log($"{restored.Name} {restored.Id}");
     }
 }
 ```
 
-`SerializeToArray` returns a `byte[]` that you own; it remains valid after the serializer is disposed. `Serialize` returns a `ReadOnlySpan<byte>` that borrows the serializer's buffer and must be used before the next operation. See [Memory reuse](../guides/memory.md).
+**Important note**:
+- You must make the serializable struct/class a `partial` to let the code generator add new members.
 
-## Save to a file
+---
 
-`File.WriteAllBytes` and `File.ReadAllBytes` work with the serialized data. In Unity, combine a filename with `Application.persistentDataPath`.
-
-```csharp
-using System.IO;
-using CathodeAnode.FastSerializer;
-
-public static class SaveFile
-{
-    public static void Write<T>(string path, T value)
-    {
-        using FastSerializer serializer = new FastSerializer();
-        File.WriteAllBytes(path, serializer.SerializeToArray(value));
-    }
-
-    public static T Read<T>(string path)
-    {
-        using FastSerializer serializer = new FastSerializer();
-        return serializer.Deserialize<T>(File.ReadAllBytes(path));
-    }
-}
-```
-
-Use `SaveFile.Write(path, player)` and `SaveFile.Read<PlayerSave>(path)`. The bytes contain no type names or member names, so a reader needs the same model layout.
-
-## Next steps
-
-Use `FastSerializer` for normal game code, `FastSerializerWriter`/`FastSerializerReader` when you own the buffer, and generated `T.Serialize`/`T.Deserialize` for direct calls or Burst jobs.
-
-- [Define a model](../guides/models.md) and check [supported types](../guides/types.md).
-- [Write to a stream](../guides/streams.md) or [use native collections](../guides/native.md).
+That's it to get started and is probably enough for most use cases.

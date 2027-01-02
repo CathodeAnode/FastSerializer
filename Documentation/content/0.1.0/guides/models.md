@@ -11,17 +11,17 @@ using System.Collections.Generic;
 using CathodeAnode.FastSerializer;
 
 [FastSerializable]
-public partial class InventorySave
+public partial class SessionData
 {
-    public List<int> ItemIds = new List<int>();
-    public int SelectedSlot { get; set; }
+    public List<int> Ids = new List<int>();
+    public int ActiveIndex { get; set; }
 
     [NonSerialized] public bool IsDirty;
-    [field: NonSerialized] public bool IsOpen { get; set; }
+    [field: NonSerialized] public bool IsCached { get; set; }
 }
 ```
 
-`ItemIds` and `SelectedSlot` are serialized. Loading into an existing object overwrites those members and leaves `IsDirty` and `IsOpen` unchanged.
+`Ids` and `ActiveIndex` are serialized. Loading into an existing object overwrites those members and leaves `IsDirty` and `IsCached` unchanged.
 
 ## Included members
 
@@ -38,7 +38,7 @@ Each serialized member needs a [supported type](types.md) or a `[FastFormatter]`
 Properties are written from their current value. On read, the generated code deserializes into a local initialized from the current property value, then calls the setter once. Avoid side effects in getters and setters of serialized properties.
 
 {{< callout type="important" >}}
-Members are emitted in declaration order. Reordering, inserting or removing a member changes the binary layout and breaks existing saves.
+Members are emitted in declaration order. Reordering, inserting or removing a member changes the binary layout and breaks compatibility with existing payloads.
 {{< /callout >}}
 
 ## Classes and structs
@@ -63,17 +63,17 @@ For an eligible unmanaged struct with `AllowBlit = true` (the default), the gene
 using CathodeAnode.FastSerializer;
 
 [FastSerializable(AllowBlit = false)]
-public partial struct ItemState
+public partial struct RecordHeader
 {
     public int Id;
-    public bool Equipped;
+    public bool Active;
 }
 ```
 
 Blitting is automatically disabled when a struct contains pointers, native storage, excluded fields (private, `readonly`, or `[NonSerialized]`), or members with `[FastFormatter]`.
 
 {{< callout type="warning" >}}
-`AllowBlit = false` is recursive: if an outer annotated struct contains `ItemState`, the outer struct is serialized member by member too.
+`AllowBlit = false` is recursive: if an outer annotated struct contains `RecordHeader`, the outer struct is serialized member by member too.
 {{< /callout >}}
 
 See [blit eligibility](../reference/generated.md#blit-eligibility) for the exact rules.

@@ -18,7 +18,7 @@ For an annotated type `T`, the generator adds a nested `readonly struct Formatte
 | --- | --- |
 | `T.Serialize` | `public static void Serialize(ref FastSerializerWriter writer, in T? value)` for classes; `in T value` for structs. Writes one value using compile-time formatter choices. |
 | `T.Deserialize` | `public static void Deserialize(ref FastSerializerReader reader, ref T? value)` for classes; `ref T value` for structs. Reads one value using compile-time formatter choices, reusing `value` where possible. |
-| `T.Formatter` | `public readonly struct Formatter : IFormatter<T?>` for classes; `IFormatter<T>` for structs. Delegates to the static methods. Use it as a type argument, for example `ListFormatter<Checkpoint, Checkpoint.Formatter>`. |
+| `T.Formatter` | `public readonly struct Formatter : IFormatter<T?>` for classes; `IFormatter<T>` for structs. Delegates to the static methods. Use it as a type argument, for example `ListFormatter<Packet, Packet.Formatter>`. |
 
 The nested `Formatter` is marked `[Preserve]`. Generated methods select formatters at compile time: they honor `[FastFormatter]` and built-in type rules, and ignore runtime registrations in [FormatterProvider](provider.md). Direct generated calls therefore always use the generated layout.
 
@@ -58,28 +58,28 @@ Non-annotated unmanaged field types are copied as part of the struct layout; the
 
 ## Write directly to a buffer
 
-`Checkpoint.Serialize` and `Checkpoint.Deserialize` call the generated code directly. The static methods on `FastSerializer` use managed formatter lookup instead.
+`Packet.Serialize` and `Packet.Deserialize` call the generated code directly. The static methods on `FastSerializer` use managed formatter lookup instead.
 
 ```csharp
 using CathodeAnode.FastSerializer;
 
 [FastSerializable]
-public partial struct Checkpoint
+public partial struct Packet
 {
-    public int Level;
-    public int Coins;
+    public int Sequence;
+    public int PayloadSize;
 }
 
-public static class CheckpointBuffer
+public static class PacketBuffer
 {
-    public static Checkpoint RoundTrip(Checkpoint source)
+    public static Packet RoundTrip(Packet source)
     {
         FastSerializerWriter writer = new FastSerializerWriter(new byte[2 * sizeof(int)]);
-        Checkpoint.Serialize(ref writer, in source);
+        Packet.Serialize(ref writer, in source);
 
         FastSerializerReader reader = new FastSerializerReader(writer.WrittenSpan);
-        Checkpoint restored = default;
-        Checkpoint.Deserialize(ref reader, ref restored);
+        Packet restored = default;
+        Packet.Deserialize(ref reader, ref restored);
         return restored;
     }
 }

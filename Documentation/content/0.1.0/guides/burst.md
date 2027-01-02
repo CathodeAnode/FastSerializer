@@ -18,27 +18,27 @@ using Unity.Collections;
 using Unity.Jobs;
 
 [BurstCompile]
-public struct PackInventoryJob : IJob
+public struct PackBufferJob : IJob
 {
-    [ReadOnly] public NativeArray<int> Items;
+    [ReadOnly] public NativeArray<int> Values;
     public NativeList<byte> Output;
 
     public void Execute()
     {
         FastSerializerWriter writer = new FastSerializerWriter(Output);
         NativeArrayFormatter<int> formatter = new NativeArrayFormatter<int>();
-        NativeArray<int> items = Items;
-        formatter.Serialize(ref writer, in items);
+        NativeArray<int> values = Values;
+        formatter.Serialize(ref writer, in values);
     }
 }
 
-public static class InventoryJobs
+public static class BufferJobs
 {
     public static int RoundTrip()
     {
-        using NativeArray<int> items = new NativeArray<int>(new[] { 42 }, Allocator.TempJob);
+        using NativeArray<int> values = new NativeArray<int>(new[] { 42 }, Allocator.TempJob);
         using NativeList<byte> output = new NativeList<byte>(Allocator.TempJob);
-        PackInventoryJob job = new PackInventoryJob { Items = items, Output = output };
+        PackBufferJob job = new PackBufferJob { Values = values, Output = output };
         job.Schedule().Complete();
 
         FastSerializerReader reader = new FastSerializerReader(output.AsArray().AsReadOnlySpan());
@@ -67,15 +67,15 @@ For generated structs, call the generated methods directly:
 
 ```csharp
 [FastSerializable]
-public partial struct Hit
+public partial struct Sample
 {
-    public int Damage;
-    public float Time;
+    public int Value;
+    public float Timestamp;
 }
 
 // Inside a Burst-compatible method or job:
-Hit.Serialize(ref writer, in hit);
-Hit.Deserialize(ref reader, ref hit);
+Sample.Serialize(ref writer, in sample);
+Sample.Deserialize(ref reader, ref sample);
 ```
 
 ## Choosing formatters

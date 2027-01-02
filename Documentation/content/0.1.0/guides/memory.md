@@ -4,15 +4,15 @@ linkTitle: Memory reuse
 weight: 40
 ---
 
-`FastSerializer` rents one pooled byte buffer and keeps its capacity between calls. `Deserialize` can also fill existing objects and collections. Together these avoid allocations in repeated save and load loops.
+`FastSerializer` rents one pooled byte buffer and keeps its capacity between calls. `Deserialize` can also fill existing objects and collections. Together these avoid allocations in hot paths and repeated serialization loops.
 
 ## Keep a copy or borrow the buffer
 
 | Call | Result | Lifetime |
 | --- | --- | --- |
-| `SerializeToArray<T>` | Independent `byte[]` copy | Valid after the serializer is disposed |
-| `Serialize<T>` | `ReadOnlySpan<byte>` over the serializer buffer | Until the next write, `Clear` or `Dispose` |
-| `Write<T>` / `SerializeStream<T>` | Writes to a stream | `WrittenSpan` describes the last item |
+| `FastSerializer.SerializeToArray<T>` | Independent `byte[]` copy (static) | Valid indefinitely |
+| `serializer.Serialize<T>` | Writes into the serializer's buffer (`WrittenSpan`) | Until the next write, `Clear` or `Dispose` |
+| `serializer.Write<T>` / `serializer.SerializeStream<T>` | Writes to a stream | `WrittenSpan` describes the last item |
 
 Reuse one `FastSerializer` instance for sequential work. Its buffer is rented on the first write, grows as needed, and returns to the pool on `Dispose`.
 
@@ -21,17 +21,17 @@ using System;
 using System.Collections.Generic;
 using CathodeAnode.FastSerializer;
 
-public static class InventorySnapshots
+public static class BufferSnapshots
 {
-    public static byte[] Capture(FastSerializer serializer, List<int> items)
+    public static byte[] Capture(List<int> values)
     {
-        return serializer.SerializeToArray(items);
+        return FastSerializer.SerializeToArray(values);
     }
 
-    public static void CopyInto(FastSerializer serializer, List<int> items, ref List<int> destination)
+    public static void CopyInto(FastSerializer serializer, List<int> values, ref List<int> destination)
     {
-        ReadOnlySpan<byte> bytes = serializer.Serialize(items);
-        serializer.Deserialize(bytes, ref destination);
+        serializer.Serialize(values);
+        serializer.Deserialize(ref destination);
     }
 }
 ```
@@ -40,10 +40,11 @@ A `FastSerializer` instance isn't thread-safe and can't start a second write whi
 
 ## Fill existing destinations
 
-`Deserialize<T>(bytes)` starts from a default value. Pass an existing destination by `ref` to reuse its memory:
+`Deserialize<T>()` and `FastSerializer.Deserialize<T>(bytes)` start from a default value. Pass an existing destination by `ref` to reuse its memory:
 
 ```csharp
-serializer.Deserialize(bytes, ref destination);
+serializer.Deserialize(ref destination);              // from serializer.WrittenSpan
+FastSerializer.Deserialize(bytes, ref destination);   // from external bytes
 ```
 
 | Type | Reuse behavior |
@@ -55,4 +56,4 @@ serializer.Deserialize(bytes, ref destination);
 | Dictionaries, sets, queues, stacks, linked lists | Clears and refills the existing instance, preserving its comparer. |
 | Native containers | Must already be created; see [Native collections](native.md). |
 
-A failed read can leave the destination partially updated. If that matters for live game state, load into a separate object first and swap it in once reading succeeds. See [Errors and diagnostics](../reference/errors.md#runtime-exceptions).
+A failed read can leave the destination partially updated. If that matters for live state, load into a separate object first and swap it in once reading succeeds. See [Errors and diagnostics](../reference/errors.md#runtime-exceptions).

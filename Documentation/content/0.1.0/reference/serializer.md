@@ -24,12 +24,11 @@ See [Memory reuse](../guides/memory.md) for buffer reuse patterns.
 
 | Method | Behavior |
 | --- | --- |
-| `ReadOnlySpan<byte> Serialize<T>(in T value)` | Clears the previous result, writes one value from the start of the buffer, grows as needed and returns `WrittenSpan`. `WrittenCount` is published only after serialization succeeds. |
-| `byte[] SerializeToArray<T>(in T value)` | Copies the result of `Serialize` into an independent array that remains valid after the serializer is disposed. |
-| `T? Deserialize<T>(ReadOnlySpan<byte> source)` | Reads one value starting from `default` and returns it. |
-| `void Deserialize<T>(ReadOnlySpan<byte> source, ref T? value)` | Reads one value into an existing destination; formatters can reuse arrays, lists, objects and other storage. |
+| `void Serialize<T>(in T value)` | Clears the previous result, writes one value into the pooled buffer, and grows as needed. Read the bytes from `WrittenSpan`. `WrittenCount` is published only after serialization succeeds. |
+| `T? Deserialize<T>()` | Reads one value from `WrittenSpan`, starting from `default`. |
+| `void Deserialize<T>(ref T? value)` | Reads one value from `WrittenSpan` into an existing destination; formatters can reuse arrays, lists, objects and other storage. |
 
-Both read overloads use managed formatter lookup, start at the beginning of `source`, ignore trailing bytes and leave `WrittenCount` unchanged. To reject trailing data or read a sequence, construct a [reader](cursors.md) and check `Remaining`. The non-`ref` overload returns `T?`; for a nullable value type, request it explicitly, for example `Deserialize<int?>(bytes)`. A failed read can partially update `value`; see [Errors and diagnostics](errors.md#runtime-exceptions).
+Both read overloads use managed formatter lookup, start at the beginning of `WrittenSpan`, ignore trailing bytes and leave `WrittenCount` unchanged. To reject trailing data or read a sequence, construct a [reader](cursors.md) and check `Remaining`. The non-`ref` overload returns `T?`; for a nullable value type, request it explicitly, for example `Deserialize<int?>()`. A failed read can partially update `value`; see [Errors and diagnostics](errors.md#runtime-exceptions).
 
 ## Stream operations
 
@@ -47,7 +46,10 @@ The stream must not be null and must be writable: a null stream throws `Argument
 
 | Method | Effect |
 | --- | --- |
+| `static byte[] SerializeToArray<T>(in T value)` | Serializes one value using a pooled buffer internally and returns an independently owned `byte[]`. |
+| `static T? Deserialize<T>(ReadOnlySpan<byte> source)` | Reads one value from `source`, starting from `default`. |
+| `static void Deserialize<T>(ReadOnlySpan<byte> source, ref T? value)` | Reads one value from `source` into an existing destination. |
 | `static void Serialize<T>(ref FastSerializerWriter writer, in T value)` | Appends one value at the writer's position using managed formatter lookup. |
 | `static void Deserialize<T>(ref FastSerializerReader reader, ref T? value)` | Consumes one value at the reader's position using managed formatter lookup. |
 
-These methods need no serializer instance and use [caller-owned cursors](cursors.md). They differ from a generated type's `T.Serialize` and `T.Deserialize` methods, which call compile-time formatters; see [Generated API](generated.md).
+All static methods need no serializer instance. The `writer`/`reader` overloads use [caller-owned cursors](cursors.md) and differ from a generated type's `T.Serialize` and `T.Deserialize` methods, which call compile-time formatters; see [Generated API](generated.md).

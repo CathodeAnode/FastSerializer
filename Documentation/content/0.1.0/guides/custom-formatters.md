@@ -9,7 +9,7 @@ A formatter implements `IFormatter<T>`: it writes one value to a `FastSerializer
 
 Add `[FastFormatter(typeof(TFormatter))]` to a serialized field or property. `TFormatter` must be a concrete value-type struct implementing `IFormatter<T>` for the member's exact declared type.
 
-Suppose achievement names must use UTF-16. `Names` is a list, so its member formatter must be a formatter for `List<string>` that wraps the string formatter:
+Suppose label strings must use UTF-16. `Labels` is a list, so its member formatter must be a formatter for `List<string>` that wraps the string formatter:
 
 ```csharp
 using System.Collections.Generic;
@@ -17,16 +17,16 @@ using CathodeAnode.FastSerializer;
 using CathodeAnode.FastSerializer.Formatters;
 
 [FastSerializable]
-public partial class AchievementsSave
+public partial class DocumentData
 {
-    public string PlayerName = "";
+    public string Title = "";
 
     [FastFormatter(typeof(ListFormatter<string, Utf16StringFormatter>))]
-    public List<string> Names = new List<string>();
+    public List<string> Labels = new List<string>();
 }
 ```
 
-`PlayerName` still uses the default UTF-8 formatter. To change a single `string` field, use `[FastFormatter(typeof(Utf16StringFormatter))]` on that field.
+`Title` still uses the default UTF-8 formatter. To change a single `string` field, use `[FastFormatter(typeof(Utf16StringFormatter))]` on that field.
 
 `[FastFormatter]` is resolved at compile time:
 
@@ -36,13 +36,13 @@ public partial class AchievementsSave
 
 ## Write a formatter
 
-A slot index between 0 and 255 fits in one byte. This formatter keeps the model's `int` field and rejects values that would lose information:
+A channel index between 0 and 255 fits in one byte. This formatter keeps the model's `int` field and rejects values that would lose information:
 
 ```csharp
 using System;
 using CathodeAnode.FastSerializer;
 
-public readonly struct SlotFormatter : IFormatter<int>
+public readonly struct ByteRangeFormatter : IFormatter<int>
 {
     public void Serialize(ref FastSerializerWriter writer, in int value)
     {
@@ -59,10 +59,10 @@ public readonly struct SlotFormatter : IFormatter<int>
 }
 
 [FastSerializable]
-public partial struct HotbarSave
+public partial struct ChannelState
 {
-    [FastFormatter(typeof(SlotFormatter))]
-    public int SelectedSlot;
+    [FastFormatter(typeof(ByteRangeFormatter))]
+    public int ChannelIndex;
 }
 ```
 
@@ -72,7 +72,7 @@ For more detail on cursor operations and bounds, see [Reader and writer](../refe
 
 ## Register a formatter
 
-Use `FormatterProvider.Register<T>` when managed lookups for `T` should use the same formatter instance everywhere, including elements of collections resolved through the provider. Registering `SlotFormatter` for `int` would affect unrelated integers, including `int[]`, so prefer `[FastFormatter]` for one member.
+Use `FormatterProvider.Register<T>` when managed lookups for `T` should use the same formatter instance everywhere, including elements of collections resolved through the provider. Registering `ByteRangeFormatter` for `int` would affect unrelated integers, including `int[]`, so prefer `[FastFormatter]` for one member.
 
 ```csharp
 FormatterProvider.Register<string>(new Utf16StringFormatter());

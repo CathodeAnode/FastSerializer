@@ -16,7 +16,7 @@ using CathodeAnode.FastSerializer.Formatters;
 FormatterProvider.Register<string>(new Utf16StringFormatter());
 ```
 
-After this call, managed lookups such as `serializer.Serialize("Ada")` and `serializer.Serialize(new List<string> { "Ada" })` use UTF-16. A generated model's `string` field still uses UTF-8 unless marked with `[FastFormatter(typeof(Utf16StringFormatter))]`.
+After this call, managed lookups such as `FastSerializer.SerializeToArray("Ada")` and `FastSerializer.SerializeToArray(new List<string> { "Ada" })` use UTF-16. A generated model's `string` field still uses UTF-8 unless marked with `[FastFormatter(typeof(Utf16StringFormatter))]`.
 
 ## Register a generic type
 

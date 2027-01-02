@@ -13,8 +13,8 @@ namespace CathodeAnode.FastSerializer
         /// <summary>Valid until the next serialization, clear or disposal.</summary>
         public ReadOnlySpan<byte> WrittenSpan => new(_buffer.Bytes, 0, WrittenCount);
 
-        /// <summary>Serializes one value. The returned view has the lifetime of <see cref="WrittenSpan"/>.</summary>
-        public ReadOnlySpan<byte> Serialize<T>(in T value)
+        /// <summary>Serializes one value into the serializer's buffer.</summary>
+        public void Serialize<T>(in T value)
         {
             BeginWrite();
             try
@@ -28,26 +28,21 @@ namespace CathodeAnode.FastSerializer
             {
                 _writing = false;
             }
-
-            return WrittenSpan;
         }
 
-        /// <summary>Returns an independently owned copy of the serialized value.</summary>
-        public byte[] SerializeToArray<T>(in T value) => Serialize(in value).ToArray();
-
-        /// <summary>Reads one value directly from the supplied bytes.</summary>
-        public T? Deserialize<T>(ReadOnlySpan<byte> source)
+        /// <summary>Reads one value from the serializer's buffer.</summary>
+        public T? Deserialize<T>()
         {
             T? value = default;
-            Deserialize(source, ref value);
+            Deserialize(ref value);
             return value;
         }
 
-        /// <summary>Reads one value, reusing the destination when possible.</summary>
-        public void Deserialize<T>(ReadOnlySpan<byte> source, ref T? value)
+        /// <summary>Reads one value from the serializer's buffer, reusing the destination when possible.</summary>
+        public void Deserialize<T>(ref T? value)
         {
             ThrowIfDisposed();
-            FastSerializerReader reader = new(source);
+            FastSerializerReader reader = new(WrittenSpan);
             Deserialize(ref reader, ref value);
         }
 

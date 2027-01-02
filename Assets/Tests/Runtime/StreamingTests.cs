@@ -68,7 +68,8 @@ namespace CathodeAnode.FastSerializer.Tests
             Assert.Throws<NotSupportedException>(() => serializer.SerializeStream(stream, new[] { 7, 8 }));
             CollectionAssert.AreEqual(BitConverter.GetBytes(7), stream.ToArray());
             Assert.IsTrue(serializer.WrittenSpan.IsEmpty);
-            Assert.AreEqual(9, serializer.Serialize((byte)9)[0]);
+            serializer.Serialize((byte)9);
+            Assert.AreEqual(9, serializer.WrittenSpan[0]);
         }
 
         [Test]
@@ -89,7 +90,7 @@ namespace CathodeAnode.FastSerializer.Tests
             {
                 serializer.Write(stream, 42);
                 serializer.SerializeStream(stream, names);
-                Assert.AreEqual("last", serializer.Deserialize<string>(serializer.WrittenSpan));
+                Assert.AreEqual("last", serializer.Deserialize<string>());
                 serializer.Write(stream, point);
             }
 

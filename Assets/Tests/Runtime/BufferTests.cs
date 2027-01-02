@@ -19,11 +19,15 @@ namespace CathodeAnode.FastSerializer.Tests
         public void AllocatesOnFirstWriteAndRetainsCapacityAcrossValues()
         {
             using FastSerializer serializer = new(512);
-            Assert.AreEqual(42, serializer.Deserialize<int>(BitConverter.GetBytes(42)));
+            Assert.AreEqual(42, FastSerializer.Deserialize<int>(BitConverter.GetBytes(42)));
             Assert.AreEqual(0, serializer.Capacity);
             Assert.IsTrue(serializer.WrittenSpan.IsEmpty);
 
             serializer.Serialize(42);
+            Assert.AreEqual(42, serializer.Deserialize<int>());
+            int reused = 0;
+            serializer.Deserialize(ref reused);
+            Assert.AreEqual(42, reused);
             int capacity = serializer.Capacity;
             Assert.GreaterOrEqual(capacity, 512);
             serializer.Clear();
@@ -55,7 +59,8 @@ namespace CathodeAnode.FastSerializer.Tests
                 writer.ReserveBytes(8192L).Fill(4);
             };
 
-            ReadOnlySpan<byte> bytes = serializer.Serialize(write);
+            serializer.Serialize(write);
+            ReadOnlySpan<byte> bytes = serializer.WrittenSpan;
             Assert.AreEqual(1, calls);
             Assert.AreEqual(firstCapacity + 1 + 1024 + 8192, bytes.Length);
             Assert.AreEqual(1, bytes[0]);
@@ -80,7 +85,8 @@ namespace CathodeAnode.FastSerializer.Tests
                 writer.WriteUnmanaged(in writer.WrittenSpan[0]);
             };
 
-            ReadOnlySpan<byte> bytes = serializer.Serialize(write);
+            serializer.Serialize(write);
+            ReadOnlySpan<byte> bytes = serializer.WrittenSpan;
             Assert.IsTrue(bytes.Slice(0, firstLength).SequenceEqual(bytes.Slice(firstLength, firstLength)));
             Assert.AreEqual(42, bytes[bytes.Length - 1]);
         }
@@ -98,7 +104,8 @@ namespace CathodeAnode.FastSerializer.Tests
                 bytes[0] = 42;
             };
 
-            Assert.AreEqual(42, serializer.Serialize(write)[0]);
+            serializer.Serialize(write);
+            Assert.AreEqual(42, serializer.WrittenSpan[0]);
         }
 
         [Test]
@@ -115,7 +122,8 @@ namespace CathodeAnode.FastSerializer.Tests
             Assert.Throws<InvalidOperationException>(() => serializer.Serialize(write));
             Assert.AreEqual(0, serializer.WrittenCount);
             Assert.GreaterOrEqual(serializer.Capacity, 8192);
-            CollectionAssert.AreEqual(BitConverter.GetBytes(19), serializer.Serialize(19).ToArray());
+            serializer.Serialize(19);
+            CollectionAssert.AreEqual(BitConverter.GetBytes(19), serializer.WrittenSpan.ToArray());
         }
 
         [Test]
@@ -136,15 +144,16 @@ namespace CathodeAnode.FastSerializer.Tests
         public void OwnedArraySurvivesReuseAndDisposal()
         {
             FastSerializer serializer = new();
-            byte[] bytes = serializer.SerializeToArray(123);
+            byte[] bytes = FastSerializer.SerializeToArray(123);
             serializer.Serialize(456);
             serializer.Dispose();
             serializer.Dispose();
 
             CollectionAssert.AreEqual(BitConverter.GetBytes(123), bytes);
+            Assert.AreEqual(123, FastSerializer.Deserialize<int>(bytes));
             Assert.AreEqual(0, serializer.Capacity);
             Assert.Throws<ObjectDisposedException>(() => serializer.Serialize(1));
-            Assert.Throws<ObjectDisposedException>(() => serializer.Deserialize<int>(bytes));
+            Assert.Throws<ObjectDisposedException>(() => serializer.Deserialize<int>());
             Assert.Throws<ObjectDisposedException>(() => serializer.Clear());
         }
     }

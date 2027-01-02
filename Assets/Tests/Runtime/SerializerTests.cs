@@ -21,9 +21,10 @@ namespace CathodeAnode.FastSerializer.Tests
             FastSerializer.Serialize(ref writer, source);
 
             using FastSerializer serializer = new(16);
-            ReadOnlySpan<byte> bytes = serializer.Serialize(source);
+            serializer.Serialize(source);
+            ReadOnlySpan<byte> bytes = serializer.WrittenSpan;
             Assert.IsTrue(bytes.SequenceEqual(writer.WrittenSpan));
-            GeneratedMessage destination = serializer.Deserialize<GeneratedMessage>(bytes);
+            GeneratedMessage destination = serializer.Deserialize<GeneratedMessage>();
             Assert.AreEqual(source.Text, destination.Text);
             Assert.AreEqual(42, destination.Point.X);
             Assert.AreEqual(5, destination.Values[4]);
@@ -31,7 +32,14 @@ namespace CathodeAnode.FastSerializer.Tests
 
             List<int> scores = destination.Scores;
             scores.Clear();
-            serializer.Deserialize(bytes, ref destination);
+            serializer.Deserialize(ref destination);
+            Assert.AreSame(scores, destination.Scores);
+            CollectionAssert.AreEqual(source.Scores, scores);
+
+            GeneratedMessage fromBytes = FastSerializer.Deserialize<GeneratedMessage>(bytes);
+            Assert.AreEqual(source.Text, fromBytes.Text);
+            scores.Clear();
+            FastSerializer.Deserialize(bytes, ref destination);
             Assert.AreSame(scores, destination.Scores);
             CollectionAssert.AreEqual(source.Scores, scores);
         }

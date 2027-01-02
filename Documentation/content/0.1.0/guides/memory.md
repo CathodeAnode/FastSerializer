@@ -36,7 +36,7 @@ public static class BufferSnapshots
 }
 ```
 
-A `FastSerializer` instance isn't thread-safe and can't start a second write while one is already in progress. Use one instance per concurrent operation. See [FastSerializer](../reference/serializer.md) for buffer properties and exception details.
+A `FastSerializer` instance isn't thread-safe and can't start a second write while one is already in progress. Use one instance per concurrent operation. See [FastSerializer](../reference/fast-serializer.md) for buffer properties and exception details.
 
 ## Fill existing destinations
 
@@ -56,4 +56,4 @@ FastSerializer.Deserialize(bytes, ref destination);   // from external bytes
 | Dictionaries, sets, queues, stacks, linked lists | Clears and refills the existing instance, preserving its comparer. |
 | Native containers | Must already be created; see [Native collections](native.md). |
 
-A failed read can leave the destination partially updated. If that matters for live state, load into a separate object first and swap it in once reading succeeds. See [Errors and diagnostics](../reference/errors.md#runtime-exceptions).
+A failed read can leave the destination partially updated. If that matters for live state, load into a separate object first and swap it in once reading succeeds. See [FastSerializerException](../reference/fast-serializer-exception.md).

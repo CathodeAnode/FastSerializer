@@ -68,7 +68,7 @@ public partial struct ChannelState
 
 `Serialize` and `Deserialize` are the complete `IFormatter<T>` interface. Pass the reader and writer by `ref` so the caller continues at the next byte. Read exactly the bytes you wrote, including any length prefix or presence flag you add for variable-sized or nullable data. Formatters used through `[FastFormatter]` or as generic type arguments are instantiated with `default(TFormatter)` and should be stateless; validate lengths and flags on read and throw `FastSerializerException` (or another appropriate exception) for invalid data.
 
-For more detail on cursor operations and bounds, see [Reader and writer](../reference/cursors.md). For all built-in formatter signatures, see [Built-in formatters](../reference/formatters.md).
+For more detail on cursor operations and bounds, see [FastSerializerWriter](../reference/fast-serializer-writer.md) and [FastSerializerReader](../reference/fast-serializer-reader.md). For all built-in formatters, see [Built-in formatters](../reference/formatters/_index.md).
 
 ## Register a formatter
 

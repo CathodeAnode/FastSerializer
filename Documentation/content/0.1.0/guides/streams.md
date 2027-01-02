@@ -15,7 +15,7 @@ Suppose `values` is an `int[]` containing `10`, `20` and `30`.
 | `serializer.Write(stream, values)` | `3, 10, 20, 30` |
 | `serializer.SerializeStream(stream, values)` | `10, 20, 30` |
 
-`SerializeStream` writes each item independently with no count or framing, so your reader needs to know how many items to expect. There is no built-in `DeserializeStream`; read items back with a [`FastSerializerReader`](../reference/cursors.md):
+`SerializeStream` writes each item independently with no count or framing, so your reader needs to know how many items to expect. There is no built-in `DeserializeStream`; read items back with a [`FastSerializerReader`](../reference/fast-serializer-reader.md):
 
 ```csharp
 using System.Collections.Generic;
@@ -50,4 +50,4 @@ For variable-sized records, prefix each payload with its byte length, validate i
 
 `SerializeStream` accepts either an `IEnumerable<T>` or a created `NativeList<T>`. Each item reuses the serializer's buffer; if formatting or I/O fails partway through, items already written stay in the stream (there is no rollback). When overwriting a file on disk, write to a temp file and swap it into place once the write succeeds.
 
-See [FastSerializer](../reference/serializer.md#stream-operations) for exact overload signatures and argument checks.
+See [FastSerializer](../reference/fast-serializer.md#stream-operations) for exact overload signatures and argument checks.

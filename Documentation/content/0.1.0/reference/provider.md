@@ -1,9 +1,9 @@
 ---
 title: FormatterProvider
-weight: 50
+weight: 40
 ---
 
-`FormatterProvider` is the static managed registry used by the instance and static methods of [`FastSerializer`](serializer.md). Registrations are process-wide and affect later lookups, including cached collection formatters. They do not affect generated methods called directly or code inside Burst jobs.
+`FormatterProvider` is the static managed registry used by the instance and static methods of [`FastSerializer`](fast-serializer.md). Registrations are process-wide and affect later lookups, including cached collection formatters. They do not affect generated methods called directly or code inside Burst jobs.
 
 ## Register a type
 
@@ -39,7 +39,7 @@ FormatterProvider.RegisterGeneric(typeof(Box<>), typeof(BoxFormatter<>));
 5. A built-in formatter for the type definition: `string`, `Nullable<T>`, `ArraySegment<T>`, `Memory<T>`, `ReadOnlyMemory<T>`, managed collections and native containers.
 6. For any other eligible unmanaged value: Unity `FixedList*` and `FixedString*` types in the `Unity.Collections` assembly use `FixedListFormatter<,>` through `INativeList<T>`; any other unmanaged value without pointers or native storage uses `UnmanagedFormatter<T>`.
 
-Resolution fails with [`FormatterNotRegisteredException`](errors.md#runtime-exceptions) when no formatter is found, when an interface or abstract type is requested directly, when a required child formatter is missing, or when a collection element is an allocated native container. Multi-dimensional arrays are not supported.
+Resolution fails with [`FormatterNotRegisteredException`](formatter-not-registered-exception.md) when no formatter is found, when an interface or abstract type is requested directly, when a required child formatter is missing, or when a collection element is an allocated native container. Multi-dimensional arrays are not supported.
 
 When resolving a built-in collection, each element, key and value is resolved first. Exact registrations for children are used through an internal wrapper that calls the current registered instance at use time. If every child resolves to `UnmanagedFormatter<T>` and the collection has a bulk raw variant, that raw variant is chosen; otherwise the generic formatter is constructed. Registering an element replaces cached raw choices for collections containing it.
 

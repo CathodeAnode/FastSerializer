@@ -53,4 +53,4 @@ If a `[FastSerializable]` model contains native container fields, initialize tho
 
 You own every native allocation. Dispose containers in a `finally` block or with `using`, and keep backing arrays alive while using a `NativeSlice<T>`.
 
-For using native containers inside Burst jobs, see [Burst jobs](burst.md). For per-container rules, see [Built-in formatters](../reference/formatters.md#unity-collections).
+For using native containers inside Burst jobs, see [Burst jobs](burst.md). For per-container rules, see [Built-in formatters](../reference/formatters/_index.md#unity-collections).

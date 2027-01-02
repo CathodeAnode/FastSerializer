@@ -33,7 +33,7 @@ The generator serializes public, writable instance members declared on the type 
 - Inherited members, non-public members, static members, `readonly` fields, indexers, and properties without both a public getter and a public setter are ignored.
 - Properties with a public `init`-only setter are not supported and report `FSG002`; use `set`.
 
-Each serialized member needs a [supported type](types.md) or a `[FastFormatter]` [custom formatter](custom-formatters.md). Unsupported member types or invalid formatters fail to compile; see [diagnostics](../reference/errors.md#source-generator-diagnostics).
+Each serialized member needs a [supported type](types.md) or a `[FastFormatter]` [custom formatter](custom-formatters.md). Unsupported member types or invalid formatters fail to compile; see [Diagnostics](../reference/diagnostics.md).
 
 Properties are written from their current value. On read, the generated code deserializes into a local initialized from the current property value, then calls the setter once. Avoid side effects in getters and setters of serialized properties.
 
@@ -53,7 +53,7 @@ A **class** must be concrete and have a parameterless constructor. The construct
 
 A **struct** is a value and has no presence flag. It does not need a parameterless constructor.
 
-See [Generated API](../reference/generated.md) for the generated method signatures.
+See [FastSerializableAttribute](../reference/fast-serializable-attribute.md) for the generated method signatures.
 
 ## Whole-struct copies
 
@@ -76,10 +76,10 @@ Blitting is automatically disabled when a struct contains pointers, native stora
 `AllowBlit = false` is recursive: if an outer annotated struct contains `RecordHeader`, the outer struct is serialized member by member too.
 {{< /callout >}}
 
-See [blit eligibility](../reference/generated.md#blit-eligibility) for the exact rules.
+See [blit eligibility](../reference/fast-serializable-attribute.md#blit-eligibility) for the exact rules.
 
 ## References and cycles
 
 Object identity is not encoded. If two members reference the same object, its contents are written twice, and loading into a new model creates two separate objects. Reference cycles are not supported and recurse without limit. Store an ID for each referenced object and reconnect references after loading.
 
-See the [generated API reference](../reference/generated.md) for the generated methods and rules.
+See [FastSerializableAttribute](../reference/fast-serializable-attribute.md) for the generated methods and rules.

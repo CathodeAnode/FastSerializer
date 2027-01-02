@@ -1,0 +1,8 @@
+{{- $prism := slice
+  (resources.Get "js/prism/01-core.min.js")
+  (resources.Get "js/prism/02-clike.min.js")
+  (resources.Get "js/prism/03-csharp.min.js")
+  (resources.Get "js/prism/04-bash.min.js")
+  | resources.Concat "js/prism.bundle.js"
+  | resources.Fingerprint -}}
+<script defer src="{{ $prism.RelPermalink }}" integrity="{{ $prism.Data.Integrity }}"></script>

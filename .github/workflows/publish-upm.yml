@@ -1,0 +1,102 @@
+name: Publish UPM package
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-upm
+  cancel-in-progress: false
+
+jobs:
+  publish-upm:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Check package version matches tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          expected="${tag#v}"
+          actual="$(jq -r '.version // empty' Assets/FastSerializer/package.json)"
+
+          if [[ -z "$actual" ]]; then
+            echo "::error file=Assets/FastSerializer/package.json::Missing version field."
+            exit 1
+          fi
+
+          if [[ "$actual" != "$expected" ]]; then
+            echo "::error::Tag '$tag' requires package.json version '$expected', but found '$actual'."
+            exit 1
+          fi
+
+          echo "Package version '$actual' matches tag '$tag'."
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Build generator and stage package
+        run: dotnet msbuild scripts/stage-upm.proj /t:StageUpm /p:Recompile=false
+
+      - name: Publish snapshot to upm branch
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          repo_root="$GITHUB_WORKSPACE"
+          package_dir="$repo_root/Build/com.cathodeanode.fastserializer"
+          source_tag="$GITHUB_REF_NAME"
+          upm_tag="upm-$source_tag"
+
+          if [[ ! -f "$package_dir/package.json" ]]; then
+            echo "::error::Staged package was not found at $package_dir."
+            exit 1
+          fi
+
+          parent=""
+          if ls_remote_err="$(git ls-remote --exit-code --heads origin refs/heads/upm 2>&1 >/dev/null)"; then
+            git fetch --depth=1 --no-tags origin "+refs/heads/upm:refs/remotes/origin/upm"
+            parent="$(git rev-parse refs/remotes/origin/upm)"
+          else
+            status=$?
+            if [[ $status -ne 2 ]]; then
+              [[ -n "$ls_remote_err" ]] && printf '%s\n' "$ls_remote_err" >&2
+              echo "::error::Failed to check whether the upm branch exists (exit $status)."
+              exit 1
+            fi
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git_dir="$(git rev-parse --absolute-git-dir)"
+          index_file="$RUNNER_TEMP/upm-index"
+          rm -f "$index_file"
+          export GIT_INDEX_FILE="$index_file"
+          git read-tree --empty
+          (
+            cd "$package_dir"
+            GIT_DIR="$git_dir" GIT_WORK_TREE="$package_dir" git add --all --force .
+          )
+          tree="$(git write-tree)"
+          unset GIT_INDEX_FILE
+
+          if [[ -n "$parent" ]]; then
+            commit="$(git commit-tree "$tree" -p "$parent" -m "Publish $source_tag")"
+          else
+            commit="$(git commit-tree "$tree" -m "Publish $source_tag")"
+          fi
+
+          git tag -a "$upm_tag" -m "Publish $source_tag" "$commit"
+          git push --atomic origin "$commit:refs/heads/upm" "refs/tags/$upm_tag"
+          echo "Published $source_tag as $upm_tag ($commit) on upm."

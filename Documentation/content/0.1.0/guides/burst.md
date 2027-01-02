@@ -59,9 +59,9 @@ public static class InventoryJobs
 
 ## Writer and reader lifetime
 
-`new FastSerializerWriter(NativeList<byte>)` appends to the list's existing contents. `WrittenCount` and `WrittenSpan` include any prefix already in the list. Clear the list before scheduling a job if you want to replace the previous value. Give the job exclusive access to the output and finish reading before resizing or disposing it. `FastSerializerWriter(Span<byte>)` instead writes into fixed storage from offset zero and throws `FastSerializerException` when the value does not fit.
+`new FastSerializerWriter(NativeList<byte>)` appends to whatever is already in the list, so clear it before scheduling if you want to overwrite previous output. `FastSerializerWriter(Span<byte>)` writes into fixed storage from offset zero and throws `FastSerializerException` if the data does not fit.
 
-`NativeArrayFormatter<int>` writes an `Int32` count followed by the raw elements, so `RoundTrip` creates a `NativeArray<int>` with the saved length before reading. If you pack multiple values, read them in the same order with matching formatters and check `reader.Remaining` when trailing bytes are invalid.
+Keep the native output alive until you finish reading, and check `reader.Remaining` when trailing bytes should be treated as invalid.
 
 For generated structs, call the generated methods directly:
 
@@ -80,6 +80,4 @@ Hit.Deserialize(ref reader, ref hit);
 
 ## Choosing formatters
 
-Use concrete formatter structs, not `FormatterProvider`. Formatters with raw and formatted variants select a variant by their generic arguments: `NativeArrayFormatter<T>` and `NativeListFormatter<T>` require unmanaged elements; `NativeSliceFormatter<T,TFormatter>`, `NativeQueueFormatter<T,TFormatter>`, `NativeHashSetFormatter<T,TFormatter>`, `NativeParallelHashSetFormatter<T,TFormatter>`, `NativeHashMapFormatter<K,V,FK,FV>`, `NativeParallelHashMapFormatter<K,V,FK,FV>` and `NativeReferenceFormatter<T,TFormatter>` take explicit child formatters. Pass `UnmanagedFormatter<T>` as the child for unmanaged values.
-
-Built-in formatter structs are instantiated with `new` or `default` and have no managed state. Allocate every native destination before reading and dispose all native allocations yourself. See [Native collections](native.md) and [Built-in formatters](../reference/formatters.md#unity-collections).
+Use concrete formatter structs (created with `new` or `default`) — not `FormatterProvider`. Some native formatters take child formatter type arguments; pass `UnmanagedFormatter<T>` for unmanaged element/key/value types. See [Built-in formatters](../reference/formatters.md#unity-collections) for the exact signatures and [Native collections](native.md) for allocation and length rules.

@@ -57,7 +57,7 @@ if (reader.Remaining != 0)
 
 Sequential operations check available space. For large counts, compute the byte length with a 64-bit expression such as `(long)count * sizeof(int)` to avoid integer overflow.
 
-**`ReadAt` and `WriteAt` perform no bounds checks.** Ensure the offset is nonnegative and the entire value fits. Reserve enough space before writing at fixed offsets.
+**`ReadAt` and `WriteAt` perform no bounds checks.** Ensure the offset is nonnegative and the entire value fits. Reserve enough space first — this is the pattern generated code uses when batching consecutive fixed-size fields:
 
 ```csharp
 FastSerializerWriter writer = new FastSerializerWriter(new byte[2 * sizeof(int)]);

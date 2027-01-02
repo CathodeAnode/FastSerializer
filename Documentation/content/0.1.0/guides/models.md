@@ -33,7 +33,7 @@ The generator serializes public, writable instance members declared on the type 
 - Inherited members, non-public members, static members, `readonly` fields, indexers, and properties without both a public getter and a public setter are ignored.
 - Properties with a public `init`-only setter are not supported and report `FSG002`; use `set`.
 
-Each serialized member needs a [supported type](types.md) or a `[FastFormatter]` [custom formatter](custom-formatters.md). Unsupported member types report `FSG002`; an invalid member formatter reports `FSG007`. See [diagnostics](../reference/errors.md#source-generator-diagnostics).
+Each serialized member needs a [supported type](types.md) or a `[FastFormatter]` [custom formatter](custom-formatters.md). Unsupported member types or invalid formatters fail to compile; see [diagnostics](../reference/errors.md#source-generator-diagnostics).
 
 Properties are written from their current value. On read, the generated code deserializes into a local initialized from the current property value, then calls the setter once. Avoid side effects in getters and setters of serialized properties.
 
@@ -57,7 +57,7 @@ See [Generated API](../reference/generated.md) for the generated method signatur
 
 ## Whole-struct copies
 
-For an eligible unmanaged struct with `AllowBlit = true` (the default), the generated serializer copies the whole struct in one call and reads it the same way. The copy includes padding bytes and follows the runtime's struct layout. Set `AllowBlit = false` to serialize members individually instead:
+For an eligible unmanaged struct with `AllowBlit = true` (the default), the generated serializer copies the whole struct in one call, including padding bytes. Set `AllowBlit = false` to serialize members individually instead:
 
 ```csharp
 using CathodeAnode.FastSerializer;
@@ -70,24 +70,16 @@ public partial struct ItemState
 }
 ```
 
-The generator blits an annotated struct only when all of these hold:
-
-- It is an unmanaged value type with at least one instance field.
-- It contains no pointers, `IntPtr`/`UIntPtr`, fixed-size buffers or native storage, including native storage inside nested fields.
-- `AllowBlit` is `true` on the struct and on every nested annotated struct.
-- Every instance field is public, writable, not `[NonSerialized]` and not a fixed-size buffer.
-- Auto-property backing fields belong to a public, non-static, non-indexer property with public `get` and `set` (not `init`), without `[field: NonSerialized]` or `[FastFormatter]`.
-- No member has `[FastFormatter]`.
-- Nested `[FastSerializable]` structs recursively satisfy these rules.
-
-Non-annotated unmanaged field types are copied as part of the struct layout; their private fields and padding remain part of the bytes.
+Blitting is automatically disabled when a struct contains pointers, native storage, excluded fields (private, `readonly`, or `[NonSerialized]`), or members with `[FastFormatter]`.
 
 {{< callout type="warning" >}}
-`AllowBlit = false` is recursive. If an annotated struct contains another annotated struct that sets `AllowBlit = false`, the containing struct is also serialized member by member. Fields excluded from serialization by visibility, `readonly`, `[NonSerialized]` or `[field: NonSerialized]`, and members with `[FastFormatter]`, also prevent whole-struct copies.
+`AllowBlit = false` is recursive: if an outer annotated struct contains `ItemState`, the outer struct is serialized member by member too.
 {{< /callout >}}
+
+See [blit eligibility](../reference/generated.md#blit-eligibility) for the exact rules.
 
 ## References and cycles
 
 Object identity is not encoded. If two members reference the same object, its contents are written twice, and loading into a new model creates two separate objects. Reference cycles are not supported and recurse without limit. Store an ID for each referenced object and reconnect references after loading.
 
-See [blit eligibility](#whole-struct-copies) and the [generated API reference](../reference/generated.md).
+See the [generated API reference](../reference/generated.md) for the generated methods and rules.

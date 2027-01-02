@@ -10,7 +10,7 @@ toc: false
 
 FastSerializer is a binary serializer for Unity, inspired by MemoryPack from Cysharp. It supports jobs and Burst, and unlike MemoryPack, it depends only on Unity and its official packages.
 
-## Get Started
+## Explore
 
 {{< cards cols="2" >}}
   {{< card link="overview/installation/" title="Installation" icon="download" subtitle="Add the package through Package Manager or copy it locally." >}}

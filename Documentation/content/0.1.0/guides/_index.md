@@ -6,7 +6,7 @@ sidebar:
 toc: false
 ---
 
-## Choose and model
+## Models and types
 
 {{< cards cols="2" >}}
   {{< card link="models/" title="Data models" icon="cube" subtitle="Choose members and layout for `[FastSerializable]` types." >}}

@@ -17,7 +17,7 @@ weight: 60
 | `ObjectDisposedException` | Calling `Serialize`, `Write`, `SerializeStream`, `Deserialize` or `Clear` on a disposed `FastSerializer`. Repeated disposal is safe. |
 | `NotSupportedException` | A destination passed to `CollectionFormatter` cannot clear or add elements. |
 
-`FastSerializerException` is the base class of `FormatterNotRegisteredException`. Catch the derived exception first if you handle the two cases separately. For unsupported types, check the declared type and its element, key and value types against [supported types](../guides/types.md), or register a formatter as described in [FormatterProvider](provider.md).
+Catch `FormatterNotRegisteredException` before `FastSerializerException` if you handle them separately. For unsupported types, check against [supported types](../guides/types.md) or register a formatter via [FormatterProvider](provider.md).
 
 A failed read can advance the reader and partially update the destination. Some built-in formatters, including formatted arrays and lists, allocate from the encoded count before validating all elements, so a byte limit alone does not bound memory use for untrusted input. Validate lengths against your own limits and avoid loading into live game state when a partial update would matter. See [Memory reuse](../guides/memory.md) and [Reader and writer](cursors.md).
 

@@ -6,7 +6,7 @@ weight: 30
 
 ## Attributes
 
-`[FastSerializable]` marks a top-level `partial` class or struct for source generation. The type must be concrete, non-generic and not abstract, static, a record or a `ref struct`. Classes need a parameterless constructor, which can be private. `AllowBlit` is a writable `bool` property that defaults to `true`; see [blit eligibility](../guides/models.md#whole-struct-copies).
+`[FastSerializable]` marks a top-level `partial` class or struct for source generation. The type must be concrete, non-generic and not abstract, static, a record or a `ref struct`. Classes need a parameterless constructor, which can be private. `AllowBlit` is a writable `bool` property that defaults to `true`.
 
 `[FastFormatter(typeof(TFormatter))]` selects a formatter for one included field or property. Its read-only `FormatterType` property returns the `System.Type` passed to the constructor. `TFormatter` must be a concrete value-type struct implementing `IFormatter<T>` for the member's exact declared type; otherwise the generator reports `FSG007`. Generated code uses `default(TFormatter)`. See [Custom formatters](../guides/custom-formatters.md).
 
@@ -41,6 +41,20 @@ Included members are emitted in declaration order. Reordering or inserting membe
 - Properties are written from their current value. On read, the setter is called once. For non-batched members, the generator starts from the current property value and passes the local to the formatter so it can reuse existing storage.
 - Consecutive fixed-size primitive and enum members are batched into one `ReserveBytes`/`ReadBytes` block using `WriteAt`/`ReadAt`. The bytes are identical to writing each member in sequence.
 - For an eligible unmanaged struct with blitting enabled, the generated body is `writer.WriteUnmanaged(in value)` and `value = reader.ReadUnmanaged<T>()`. Otherwise members are emitted individually.
+
+## Blit eligibility
+
+The generator blits an annotated struct only when all of these hold:
+
+- It is an unmanaged value type with at least one instance field.
+- It contains no pointers, `IntPtr`/`UIntPtr`, fixed-size buffers, or native storage (including inside nested fields).
+- `AllowBlit` is `true` on the struct and on every nested annotated struct.
+- Every instance field is public, writable, not `[NonSerialized]`, and not a fixed-size buffer.
+- Auto-property backing fields belong to a public, non-static, non-indexer property with public `get` and `set` (not `init`), without `[field: NonSerialized]` or `[FastFormatter]`.
+- No member has `[FastFormatter]`.
+- Nested `[FastSerializable]` structs recursively satisfy these rules.
+
+Non-annotated unmanaged field types are copied as part of the struct layout; their private fields and padding remain part of the bytes.
 
 ## Write directly to a buffer
 

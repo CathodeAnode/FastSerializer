@@ -63,5 +63,7 @@ Use `SaveFile.Write(path, player)` and `SaveFile.Read<PlayerSave>(path)`. The by
 
 ## Next steps
 
+Use `FastSerializer` for normal game code, `FastSerializerWriter`/`FastSerializerReader` when you own the buffer, and generated `T.Serialize`/`T.Deserialize` for direct calls or Burst jobs.
+
 - [Define a model](../guides/models.md) and check [supported types](../guides/types.md).
 - [Write to a stream](../guides/streams.md) or [use native collections](../guides/native.md).

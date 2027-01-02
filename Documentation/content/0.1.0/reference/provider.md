@@ -16,7 +16,7 @@ using CathodeAnode.FastSerializer.Formatters;
 FormatterProvider.Register<string>(new Utf16StringFormatter());
 ```
 
-After this call, managed lookups such as `serializer.Serialize("Ada")` and `serializer.Serialize(new List<string> { "Ada" })` use UTF-16. A generated model's `string` field still uses UTF-8 unless the field has `[FastFormatter(typeof(Utf16StringFormatter))]`; generated code selects formatters at compile time.
+After this call, managed lookups such as `serializer.Serialize("Ada")` and `serializer.Serialize(new List<string> { "Ada" })` use UTF-16. A generated model's `string` field still uses UTF-8 unless marked with `[FastFormatter(typeof(Utf16StringFormatter))]`.
 
 ## Register a generic type
 
@@ -43,4 +43,4 @@ Resolution fails with [`FormatterNotRegisteredException`](errors.md#runtime-exce
 
 When resolving a built-in collection, each element, key and value is resolved first. Exact registrations for children are used through an internal wrapper that calls the current registered instance at use time. If every child resolves to `UnmanagedFormatter<T>` and the collection has a bulk raw variant, that raw variant is chosen; otherwise the generic formatter is constructed. Registering an element replaces cached raw choices for collections containing it.
 
-Generated methods and direct formatter calls bypass `FormatterProvider`, so runtime registrations never change their byte layout or Burst behavior. The registry uses reflection and closed generic construction; test the exact generic types you use in IL2CPP builds. See [Custom formatters](../guides/custom-formatters.md) and [Burst jobs](../guides/burst.md).
+The registry uses reflection and closed generic construction; test the exact generic types you use in IL2CPP builds. See [Custom formatters](../guides/custom-formatters.md) and [Burst jobs](../guides/burst.md).

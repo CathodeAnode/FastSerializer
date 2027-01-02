@@ -41,21 +41,16 @@ public static class NativeInventory
 
 ## Creation and length rules
 
-- Native containers (`NativeArray<T>`, `NativeList<T>`, `NativeSlice<T>`, `NativeReference<T>`, `NativeQueue<T>`, `NativeHashMap<K,V>`, `NativeParallelHashMap<K,V>`, `NativeHashSet<T>`, `NativeParallelHashSet<T>` and `NativeBitArray`) must be created before both serializing and deserializing. An uncreated container throws `InvalidOperationException`. A created container may resize or allocate internal storage during a read.
-- `FastSerializerWriter(NativeList<byte>)` also requires a created destination list. `SerializeStream(stream, NativeList<T>)` requires a created source list and throws `ArgumentException` otherwise.
-- `NativeArray<T>` and `NativeSlice<T>` are fixed-length destinations. Create them with the saved length before reading. The formatter never resizes them.
-- `FixedList*` and `FixedString*` have inline storage and need no creation or disposal. On read, the saved count must fit the destination's capacity, but the capacity is not encoded, so a destination with a different capacity works.
+- All allocated native containers must be created before both serializing and deserializing; uncreated containers throw `InvalidOperationException`.
+- `NativeArray<T>` and `NativeSlice<T>` are fixed-length destinations and are never resized. Create them with the saved length before reading.
+- `FixedList*` and `FixedString*` have inline storage — no creation or disposal needed. The saved count just needs to fit the destination's capacity.
 
 {{< callout type="warning" >}}
-`NativeArray<T>` and `NativeSlice<T>` must have the exact saved length before deserializing. A length mismatch throws `FastSerializerException` and leaves the destination unchanged. Allocate them yourself before calling `Deserialize`.
+`NativeArray<T>` and `NativeSlice<T>` must already match the saved length before deserializing, or reading throws `FastSerializerException`.
 {{< /callout >}}
 
-If a `[FastSerializable]` model contains native containers or slices, initialize those fields before deserializing into the model and pass the initialized model by `ref`. A default model has uncreated native fields and fails with `InvalidOperationException`. See [all native formatter requirements](../reference/formatters.md#unity-collections).
+If a `[FastSerializable]` model contains native container fields, initialize those fields before deserializing and pass the model by `ref`. Fixed lists and fixed strings can live inside other collections; allocated native containers cannot (use flat buffers or parallel containers instead).
 
-Fixed lists and fixed strings can be elements of other collections. Allocated native containers cannot: automatic collection formatters reject them, because a new element would have no allocated destination. Use flat buffers or parallel containers instead.
+You own every native allocation — dispose containers in a `finally` block or with `using`, and keep backing arrays alive while using a `NativeSlice<T>`.
 
-Every native allocation you create belongs to you. Dispose containers in a `finally` block or with `using`; `FastSerializer` never disposes native storage. A `NativeSlice<T>` does not own memory, so keep the backing array alive until you finish with the slice.
-
-## Write in a Burst job and read on the main thread {#write-in-a-burst-job-and-read-on-the-main-thread}
-
-Inside Burst, call concrete formatter structs or generated methods directly; `FastSerializer` and `FormatterProvider` are managed and cannot be used in a job. See [Burst jobs](burst.md) for a complete writer and reader example.
+For using native containers inside Burst jobs, see [Burst jobs](burst.md). For per-container rules, see [Built-in formatters](../reference/formatters.md#unity-collections).

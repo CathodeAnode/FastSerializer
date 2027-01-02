@@ -15,7 +15,7 @@ FastSerializer requires Unity **6000.3.31f1** or newer. The package declares **U
 https://github.com/CathodeAnode/FastSerializer.git#upm
 ```
 
-The URL above installs the latest release. To install a specific version, replace upm at the end of the URL with `upm-v<version>`:
+The URL above installs the latest release. To install a specific version, replace `upm` at the end of the URL with `upm-v<version>`:
 
 ```text
 https://github.com/CathodeAnode/FastSerializer.git#upm-v0.1.0

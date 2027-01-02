@@ -30,10 +30,9 @@ public partial class AchievementsSave
 
 `[FastFormatter]` is resolved at compile time:
 
-- The formatter must be a concrete struct, not abstract, not an open or unbound generic type, and must implement `IFormatter<T>` for the exact member type. Otherwise the generator reports `FSG007`.
-- The generated code uses `default(TFormatter)`, so the formatter must work without constructor arguments or initialization.
-- A member with a custom formatter prevents whole-struct blitting for its containing struct. See [blit eligibility](models.md#whole-struct-copies).
-- Runtime registrations in `FormatterProvider` do not change generated member formatters. Use `[FastFormatter]` for generated models and [registration](../reference/provider.md) for managed lookups.
+- The formatter must be a stateless concrete struct implementing `IFormatter<T>` for the exact member type (otherwise `FSG007` is reported).
+- Members with a custom formatter disable whole-struct blitting for their containing struct; see [blit eligibility](models.md#whole-struct-copies).
+- Runtime registrations in `FormatterProvider` don't affect generated member formatters.
 
 ## Write a formatter
 
